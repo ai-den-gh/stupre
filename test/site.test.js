@@ -135,11 +135,29 @@ test('alumni lose admin access', async () => {
   assert.strictEqual((await fetch(B + '/author/sam-whitfield')).status, 200, 'author page stays up');
 });
 
+test('a new tip alerts the editor-in-chief without putting the message in email', async () => {
+  const v = await as(null);
+  const before = q("SELECT COUNT(*) AS n FROM emails WHERE to_email = 'maya@example.edu' AND subject LIKE '%New news tip%'").n;
+  assert.strictEqual((await v.post('/contact', { message: 'Secret tip about the budget', type: 'tip' })).status, 200);
+  assert.strictEqual(q("SELECT COUNT(*) AS n FROM emails WHERE to_email = 'maya@example.edu' AND subject LIKE '%New news tip%'").n, before + 1, 'exactly one new alert');
+  const mail = q("SELECT * FROM emails WHERE to_email = 'maya@example.edu' AND subject LIKE '%New news tip%' ORDER BY id DESC LIMIT 1");
+  assert.ok(mail, 'editor-in-chief is told');
+  assert.ok(!mail.body.includes('Secret tip'), 'the tip itself stays in the inbox');
+  assert.strictEqual(q("SELECT COUNT(*) AS n FROM emails WHERE to_email = 'ava@example.edu' AND subject LIKE '%New news tip%'").n, 0);
+});
+
+
 test('tip form saves messages and limits floods', async () => {
   const v = await as(null);
-  for (let i = 0; i < 5; i++) assert.strictEqual((await v.post('/contact', { message: 'tip ' + i, type: 'tip' })).status, 200);
-  assert.strictEqual((await v.post('/contact', { message: 'one too many' })).status, 429);
-  assert.ok(q("SELECT COUNT(*) AS n FROM tips WHERE message LIKE 'tip %'").n >= 5);
+  // Earlier tests may have used some of this address's 5 posts, so send until refused.
+  let accepted = 0, refused = false;
+  for (let i = 0; i < 6 && !refused; i++) {
+    const st = (await v.post('/contact', { message: 'tip ' + i, type: 'tip' })).status;
+    if (st === 200) accepted++; else { assert.strictEqual(st, 429); refused = true; }
+  }
+  assert.ok(refused, 'a sixth post within 10 minutes is refused');
+  assert.ok(accepted >= 1 && accepted <= 5);
+  assert.strictEqual(q("SELECT COUNT(*) AS n FROM tips WHERE message LIKE 'tip %'").n, accepted, 'accepted tips are saved');
 });
 
 test('staff sign in with their email and the shared password', async () => {
@@ -243,6 +261,15 @@ test('changing the password signs everyone else out', async () => {
   assert.match(where(await maya.get('/admin')), /login/, 'Maya has to sign in again');
   assert.strictEqual((await admin.get('/admin')).status, 200, 'the admin who changed it stays signed in');
   await change('PLSMS');
+});
+
+test('search finds all the words in any order, headline matches first', async () => {
+  const titles = async (q) => [...(await (await fetch(B + '/search?q=' + encodeURIComponent(q))).text()).matchAll(/class="card-hed"><a href="[^"]*">([^<]*)/g)].map((m) => m[1]);
+  assert.deepStrictEqual(await titles('ban phone'), await titles('phone ban'));
+  assert.ok((await titles('ban phone')).some((t) => /phone ban/i.test(t)));
+  const board = await titles('board');
+  assert.match(board[0], /board/i, 'a headline match comes first');
+  assert.deepStrictEqual(await titles('100% a_b'), [], 'wildcard characters are taken literally');
 });
 
 // Keep last: it locks out the test address.

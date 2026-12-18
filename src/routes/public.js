@@ -1,7 +1,7 @@
 const express = require('express');
-const { get, all, run } = require('../db');
+const { get, all, run, getSettings } = require('../db');
 const S = require('../stories');
-const { getMedia, renderBlocks, plain } = require('../util');
+const { getMedia, renderBlocks, plain, sendEmail } = require('../util');
 
 const router = express.Router();
 const PER_PAGE = 12;
@@ -22,7 +22,6 @@ const base = (req) => process.env.BASE_URL || `${req.protocol}://${req.get('host
 
 // RSS feed of the latest 30 stories (also /:section/feed.xml).
 function feed(req, res, section) {
-  const { getSettings } = require('../db');
   const site = getSettings();
   const items = section ? S.cards('s.section_id = ?', [section.id], { limit: 30 }) : S.cards('1=1', [], { limit: 30 });
   const b = base(req);
@@ -86,11 +85,19 @@ function pager(req, total) {
 router.get('/search', (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 200);
   let results = [], p = { page: 1, pages: 1 };
-  if (q) {
-    const like = '%' + q.replace(/[%_]/g, (c) => '\\' + c) + '%';
-    const where = "(s.title LIKE ? ESCAPE '\\' OR s.dek LIKE ? ESCAPE '\\' OR s.body_text LIKE ? ESCAPE '\\')";
-    p = pager(req, S.countPublished(where, [like, like, like]));
-    results = S.cards(where, [like, like, like], { limit: PER_PAGE, offset: p.offset });
+  const words = q.toLowerCase().split(/\s+/).filter((w) => w.length > 1 || /\d/.test(w)).slice(0, 8);
+  if (words.length) {
+    // Every word must appear in the headline, dek or text. Headline matches come first, then dek, then newest.
+    const like = (w) => '%' + w.replace(/[%_\\]/g, (c) => '\\' + c) + '%';
+    const one = "(s.title LIKE ? ESCAPE '\\' OR s.dek LIKE ? ESCAPE '\\' OR s.body_text LIKE ? ESCAPE '\\')";
+    const where = words.map(() => one).join(' AND ');
+    const params = words.flatMap((w) => [like(w), like(w), like(w)]);
+    const inTitle = words.map(() => "(s.title LIKE ? ESCAPE '\\')").join(' + ');
+    const inDek = words.map(() => "(s.dek LIKE ? ESCAPE '\\')").join(' + ');
+    p = pager(req, S.countPublished(where, params));
+    results = S.cards(where, [...params, ...words.map(like), ...words.map(like)], {
+      limit: PER_PAGE, offset: p.offset, order: `(${inTitle}) DESC, (${inDek}) DESC, s.published_at DESC`,
+    });
   }
   res.render('public/list', { title: q ? `Search: ${q}` : 'Search', heading: 'Search', q, stories: results, pager: p, searchPage: true });
 });
@@ -144,6 +151,12 @@ router.post('/contact', rateLimit, (req, res) => {
   if (!message) return res.redirect('/contact?error=1#tip');
   run('INSERT INTO tips (name, email, message, type) VALUES (?, ?, ?, ?)',
     String(req.body.name || '').slice(0, 200), String(req.body.email || '').slice(0, 200), message.slice(0, 20000), req.body.type === 'letter' ? 'letter' : 'tip');
+  // Let the editor-in-chief know. The message itself stays in the inbox, not in email, since tips can be sensitive.
+  const kind = req.body.type === 'letter' ? 'letter to the editor' : 'news tip';
+  const site = getSettings().site_name;
+  for (const u of all("SELECT u.email FROM users u LEFT JOIN people pe ON pe.id = u.person_id WHERE u.role = 'eic' AND u.active = 1 AND (pe.status IS NULL OR pe.status != 'alumni')")) {
+    sendEmail(u.email, `[${site}] New ${kind}`, `A new ${kind} arrived through the website.\n\nRead it in the inbox: ${process.env.BASE_URL || ''}/admin/inbox`);
+  }
   res.render('public/message', { title: 'Thank you', heading: 'Thank you', message: 'Your message went to our editors. If you left an email, we may be in touch.' });
 });
 
