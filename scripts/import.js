@@ -19,8 +19,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { XMLParser } = require('fast-xml-parser');
-const { parseDocument } = require('htmlparser2');
-const { default: render } = require('dom-serializer');
+// htmlparser2 and dom-serializer ship only as ES modules, so they're loaded with import() at startup.
+let parseDocument, render;
 const { get, all, run, tx, uniqueSlug, slugify } = require('../src/db');
 const { cleanBlocks, blocksToText, plain } = require('../src/util');
 const { saveUpload } = require('../src/media');
@@ -244,6 +244,8 @@ function readCsv(textIn) {
 }
 
 (async () => {
+  ({ parseDocument } = await import('htmlparser2'));
+  ({ default: render } = await import('dom-serializer'));
   await require('../src/bootstrap')();
   defaultSection = (await get('SELECT * FROM sections WHERE slug = ?', opt('--default-section', 'news'))) || (await get('SELECT * FROM sections ORDER BY nav_order LIMIT 1'));
   const raw = fs.readFileSync(file, 'utf8');

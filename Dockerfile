@@ -13,6 +13,7 @@ COPY src ./src
 COPY views ./views
 COPY public ./public
 COPY scripts ./scripts
+COPY vendor ./vendor
 
 # The database, uploads and backups live on a mounted volume at /data.
 RUN mkdir -p /data && chown node:node /data
