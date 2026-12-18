@@ -24,6 +24,7 @@
     <% if (m.type === 'image') { %><img src="<%= mediaUrl(m, true) %>" alt="<%= m.alt %>" loading="lazy"><% } else { %><span class="file-tile"><%= m.type.toUpperCase() %></span><% } %>
     <span class="small"><%= m.caption || m.alt || m.original_name %></span>
     <% if (m.type === 'image' && !m.alt) { %><span class="pill pill-changes">Needs alt text</span><% } %>
+    <% if (m.type === 'video' && !m.captions) { %><span class="pill pill-changes">Needs captions</span><% } %>
   </a>
   <% }) %>
 </div>

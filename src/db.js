@@ -128,6 +128,8 @@ function addColumn(table, column, type) {
 // When the story text was last changed, and by whom (used to stop two people overwriting each other).
 addColumn('stories', 'content_at', 'TEXT');
 addColumn('stories', 'content_by', 'INTEGER');
+// Caption file (WebVTT) for uploaded videos.
+addColumn('media', 'captions', 'TEXT');
 
 const DEFAULT_SETTINGS = {
   site_name: 'PLSMS Student Press',

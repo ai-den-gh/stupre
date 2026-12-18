@@ -7,7 +7,7 @@ const P = require('../permissions');
 const U = require('../util');
 const auth = require('../auth');
 const { requireUser, requireRole } = auth;
-const { upload, saveUpload, deleteMediaFiles } = require('../media');
+const { upload, saveUpload, deleteMediaFiles, captionUpload, saveCaptions } = require('../media');
 const storiesRouter = require('./admin-stories');
 
 const router = express.Router();
@@ -95,8 +95,20 @@ router.get('/media/:id', requireUser, (req, res) => {
   const m = U.getMedia(req.params.id);
   if (!m) throw httpError(404, 'Not found');
   const usedIn = all(`SELECT id, title FROM stories WHERE featured_image_id = ? OR body LIKE ? LIMIT 20`, m.id, `%"media_id":${m.id}%`);
-  res.render('admin/media-edit', { title: 'Edit media', m, people: activePeople(), usedIn, canDelete: P.atLeast(req.user, 'eic') || m.uploaded_by === req.user.id });
+  res.render('admin/media-edit', { title: 'Edit media', m, people: activePeople(), usedIn, error: req.query.error, saved: req.query.saved, canDelete: P.atLeast(req.user, 'eic') || m.uploaded_by === req.user.id });
 });
+router.post('/media/:id/captions', requireUser, captionUpload.single('captions'), (req, res) => {
+  const m = U.getMedia(req.params.id);
+  if (!m || m.type !== 'video') throw httpError(404, 'Not found');
+  if (req.body.action === 'remove') {
+    if (m.captions) { try { fs.unlinkSync(path.join(UPLOAD_DIR, m.captions)); } catch {} }
+    run('UPDATE media SET captions = NULL WHERE id = ?', m.id);
+    return res.redirect(`/admin/media/${m.id}?saved=captions`);
+  }
+  const err = saveCaptions(m, req.file);
+  res.redirect(`/admin/media/${m.id}?` + (err ? 'error=' + encodeURIComponent(err) : 'saved=captions'));
+});
+
 router.post('/media/:id', requireUser, (req, res) => {
   const m = U.getMedia(req.params.id);
   if (!m) throw httpError(404, 'Not found');
@@ -316,6 +328,24 @@ router.post('/settings', requireRole('admin'), upload.single('logo'), async (req
 function parseLinks(text) {
   return String(text || '').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter((p) => p[0] && p[1] && /^(https?:\/\/|\/)/.test(p[1])).map(([label, url]) => ({ label, url })).slice(0, 20);
 }
+
+// Everything the paper has published, to move to another tool if it ever needs to.
+router.get('/export/wordpress.xml', requireRole('admin'), (req, res) => {
+  const base = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+  res.type('application/xml').attachment(`${slugifyName()}-wordpress-${new Date().toISOString().slice(0, 10)}.xml`);
+  res.send(require('../export').wordpressXml(base));
+});
+router.get('/export/content.json', requireRole('admin'), (req, res) => {
+  const base = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+  res.attachment(`${slugifyName()}-content-${new Date().toISOString().slice(0, 10)}.json`);
+  res.type('application/json').send(JSON.stringify(require('../export').fullJson(base), null, 2));
+});
+function slugifyName() { return require('../db').slugify(getSettings().site_name); }
+
+router.post('/newsletter/remove', requireRole('admin'), (req, res) => {
+  const r = run('DELETE FROM newsletter WHERE email = ?', String(req.body.email || '').trim());
+  res.redirect('/admin/users?' + (r.changes ? 'saved=unsubscribed' : 'error=' + encodeURIComponent('That email isn’t on the newsletter list.')) + '#newsletter');
+});
 
 router.get('/newsletter.csv', requireRole('admin'), (req, res) => {
   res.type('text/csv').attachment('newsletter-subscribers.csv');

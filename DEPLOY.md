@@ -103,6 +103,15 @@ The site copies the database and all uploads every night after 3 a.m. and keeps 
 
 **To restore**, stop the site, replace `/data/paper.db` and `/data/uploads/` with the copies from a backup folder, and start it again.
 
+## Moving to another tool
+
+If the paper ever switches to something else, nothing is locked in. Under **Users & site → Export**:
+
+- **WordPress file (.xml):** every story with its headline, summary, byline, section, tags, date, web address and corrections. In WordPress, go to **Tools → Import → WordPress**, pick the file, and tick **Download and import file attachments** to copy the photos.
+- **All content (.json):** stories, pages, staff, sections, print issues and media details, for any other tool or a programmer.
+
+The site must still be online while you import, because the photos are copied from it.
+
 ## Handing over each year
 
 Before the web editor graduates:

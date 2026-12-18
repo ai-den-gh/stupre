@@ -1,6 +1,6 @@
 <%- include('_head') %>
 <div class="page-top"><h1>Users and settings</h1></div>
-<% if (saved) { %><p class="flash ok">Saved.</p><% } %>
+<% if (saved) { %><p class="flash ok"><%= saved === 'unsubscribed' ? 'Removed from the newsletter list.' : 'Saved.' %></p><% } %>
 <% if (error) { %><p class="flash error"><%= error %></p><% } %>
 <h2>Accounts</h2>
 <p class="muted small">People sign in with their school email and the staff password<%= googleOn ? ', or their school Google account' : '' %>. Only emails listed here can sign in. Section editors can publish only in the sections ticked for them.</p>
@@ -58,8 +58,19 @@
   <div><button class="btn btn-primary">Save settings</button></div>
 </form>
 
-<h2>Newsletter</h2>
+<h2 id="newsletter">Newsletter</h2>
 <p><%= subscribers %> subscribers. <a href="/admin/newsletter.csv">Download as CSV</a> to import into your email tool.</p>
+<form method="post" action="/admin/newsletter/remove" class="inline-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label class="sr" for="unsub">Email to remove</label><input id="unsub" type="email" name="email" placeholder="reader@example.com" required>
+  <button class="btn btn-small">Remove from list</button>
+  <span class="small muted">When someone asks to stop getting the newsletter, remove them here and in your email tool.</span>
+</form>
+
+<h2>Export</h2>
+<p>Download everything the paper has published, for example to move to another tool or keep a copy at school. Photos stay on this site; the exports link to them.</p>
+<p><a class="btn" href="/admin/export/wordpress.xml">WordPress file (.xml)</a> <a class="btn" href="/admin/export/content.json">All content (.json)</a></p>
+<p class="small muted">For WordPress: Tools → Import → WordPress, then pick this file and tick “Download and import file attachments”. For a complete copy including photos and accounts, use a nightly backup (see DEPLOY.md).</p>
 
 <h2>Recent notification emails</h2>
 <p class="muted small"><%= process.env.SMTP_URL ? 'Sent through your SMTP server.' : 'SMTP_URL isn’t set, so emails are saved here but not sent. See README.' %></p>

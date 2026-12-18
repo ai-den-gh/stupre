@@ -54,8 +54,29 @@ async function saveUpload(file, fields, userId) {
   return get('SELECT * FROM media WHERE id = ?', r.lastInsertRowid);
 }
 
-function deleteMediaFiles(m) {
-  for (const f of [m.filename, m.thumb]) if (f) { try { fs.unlinkSync(path.join(UPLOAD_DIR, f)); } catch {} }
+// Captions for a video: accepts WebVTT or SRT (converted to WebVTT). Returns an error message or null.
+const captionUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
+function toWebVtt(text) {
+  text = String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  if (/^WEBVTT/.test(text)) return text + '\n';
+  // SRT: numbered cues with comma decimal timestamps.
+  if (/^\d+\n\d{2}:\d{2}:\d{2},\d{3} --> /m.test(text)) {
+    return 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2') + '\n';
+  }
+  return null;
+}
+function saveCaptions(media, file) {
+  if (!file) return 'Choose a caption file (.vtt or .srt).';
+  const vtt = toWebVtt(file.buffer.toString('utf8'));
+  if (!vtt || !/-->/.test(vtt)) return 'That file doesn’t look like captions. Use a WebVTT (.vtt) or SubRip (.srt) file.';
+  const name = media.filename.replace(/\.[^.]+$/, '') + '.vtt';
+  fs.writeFileSync(path.join(UPLOAD_DIR, name), vtt);
+  run('UPDATE media SET captions = ? WHERE id = ?', name, media.id);
+  return null;
 }
 
-module.exports = { upload, saveUpload, deleteMediaFiles };
+function deleteMediaFiles(m) {
+  for (const f of [m.filename, m.thumb, m.captions]) if (f) { try { fs.unlinkSync(path.join(UPLOAD_DIR, f)); } catch {} }
+}
+
+module.exports = { upload, saveUpload, deleteMediaFiles, captionUpload, saveCaptions, toWebVtt };

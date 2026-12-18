@@ -1,8 +1,19 @@
 <%- include('_head') %>
 <div class="page-top"><h1>Edit media</h1><a href="/admin/media">← Media library</a></div>
+<% if (typeof error !== 'undefined' && error) { %><p class="flash error"><%= error %></p><% } %>
+<% if (typeof saved !== 'undefined' && saved === 'captions') { %><p class="flash ok">Captions updated.</p><% } %>
 <div class="two-col">
   <div>
-    <% if (m.type === 'image') { %><img class="media-big" src="<%= mediaUrl(m) %>" alt="<%= m.alt %>"><% } else if (m.type === 'video') { %><video controls src="<%= mediaUrl(m) %>" class="media-big"></video><% } else { %><a class="btn" href="<%= mediaUrl(m) %>" target="_blank">Open PDF ↗</a><% } %>
+    <% if (m.type === 'image') { %><img class="media-big" src="<%= mediaUrl(m) %>" alt="<%= m.alt %>"><% } else if (m.type === 'video') { %><video controls src="<%= mediaUrl(m) %>" class="media-big"><% if (m.captions) { %><track kind="captions" src="/uploads/<%= m.captions %>" srclang="en" label="English" default><% } %></video>
+    <section class="side-box captions-box">
+      <h3>Captions <% if (!m.captions) { %><span class="pill pill-changes">Needed</span><% } else { %><span class="pill pill-published">Added</span><% } %></h3>
+      <p class="small">Videos with sound need captions so deaf and hard-of-hearing readers can follow them. Upload a <strong>.vtt</strong> or <strong>.srt</strong> file. YouTube Studio and most video editors can make one for you; check it for mistakes first.</p>
+      <form method="post" action="/admin/media/<%= m.id %>/captions?_csrf=<%= csrf %>" enctype="multipart/form-data" class="inline-form">
+        <label class="sr" for="cap-file">Caption file</label><input id="cap-file" type="file" name="captions" accept=".vtt,.srt,text/vtt" required>
+        <button class="btn btn-small btn-primary"><%= m.captions ? 'Replace captions' : 'Upload captions' %></button>
+      </form>
+      <% if (m.captions) { %><form method="post" action="/admin/media/<%= m.id %>/captions?_csrf=<%= csrf %>" enctype="multipart/form-data" data-confirm="Remove the captions from this video?"><input type="hidden" name="action" value="remove"><button class="linklike danger small">Remove captions</button></form><% } %>
+    </section><% } else { %><a class="btn" href="<%= mediaUrl(m) %>" target="_blank">Open PDF ↗</a><% } %>
     <p class="small muted"><%= m.original_name %> · <%= m.width ? m.width + '×' + m.height + ' · ' : '' %><%= Math.round((m.size || 0) / 1024) %> KB · <%= fmtDateTime(m.created_at) %></p>
     <p class="small">Address: <code><%= mediaUrl(m) %></code></p>
     <% if (usedIn.length) { %><p class="small">Used in: <% usedIn.forEach(function (s, i) { %><%= i ? ', ' : '' %><a href="/admin/stories/<%= s.id %>"><%= s.title || 'Untitled' %></a><% }) %></p><% } %>

@@ -120,7 +120,8 @@ function figure(m, caption, cls = '') {
   const cap = caption || m.caption;
   const credit = creditOf(m);
   if (m.type === 'video') {
-    return `<figure class="${cls}"><video controls preload="metadata" src="${esc(mediaUrl(m))}"></video>${cap || credit ? `<figcaption>${esc(cap)} ${credit ? `<span class="credit">${esc(credit)}</span>` : ''}</figcaption>` : ''}</figure>`;
+    const track = m.captions ? `<track kind="captions" src="/uploads/${esc(m.captions)}" srclang="en" label="English" default>` : '';
+    return `<figure class="${cls}"><video controls preload="metadata" src="${esc(mediaUrl(m))}">${track}</video>${cap || credit ? `<figcaption>${esc(cap)} ${credit ? `<span class="credit">${esc(credit)}</span>` : ''}</figcaption>` : ''}</figure>`;
   }
   return `<figure class="${cls}"><img src="${esc(mediaUrl(m))}" alt="${esc(m.alt)}" loading="lazy" width="${m.width || ''}" height="${m.height || ''}">` +
     (cap || credit ? `<figcaption>${esc(cap)} ${credit ? `<span class="credit">${esc(credit)}</span>` : ''}</figcaption>` : '') + '</figure>';

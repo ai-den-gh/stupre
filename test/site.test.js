@@ -272,6 +272,54 @@ test('search finds all the words in any order, headline matches first', async ()
   assert.deepStrictEqual(await titles('100% a_b'), [], 'wildcard characters are taken literally');
 });
 
+test('videos take captions (SRT is converted to WebVTT) and readers get them', async () => {
+  const d = db();
+  fs.writeFileSync(path.join(DATA_DIR, 'uploads', 'clip.mp4'), 'not really a video');
+  const mid = d.prepare("INSERT INTO media (filename, original_name, type, mime, alt) VALUES ('clip.mp4', 'clip.mp4', 'video', 'video/mp4', '')").run().lastInsertRowid;
+  const sid = d.prepare("INSERT INTO stories (title, slug, body, section_id, status, published_at, format) VALUES ('Video story', 'video-story', ?, (SELECT id FROM sections WHERE slug = 'news'), 'published', ?, 'video')")
+    .run(JSON.stringify([{ id: 'v', type: 'image', media_id: Number(mid) }]), new Date().toISOString()).lastInsertRowid;
+  d.close();
+  const nora = await as('nora@example.edu');
+  const send = (name, text) => { const f = new FormData(); f.append('captions', new Blob([text]), name); return fetch(`${B}/admin/media/${mid}/captions?_csrf=${nora.token}`, { method: 'POST', redirect: 'manual', headers: { cookie: nora.cookie }, body: f }); };
+
+  assert.match((await send('notes.txt', 'just some notes')).headers.get('location'), /error=/, 'non-caption files are refused');
+  assert.match((await send('clip.srt', '1\r\n00:00:01,000 --> 00:00:03,500\r\nHello, readers.\r\n')).headers.get('location'), /saved=captions/);
+  const vtt = fs.readFileSync(path.join(DATA_DIR, 'uploads', 'clip.vtt'), 'utf8');
+  assert.match(vtt, /^WEBVTT/);
+  assert.match(vtt, /00:00:01\.000 --> 00:00:03\.500/);
+
+  const page = await (await fetch(`${B}/news/video-story`)).text();
+  assert.match(page, /<track kind="captions" src="\/uploads\/clip\.vtt"/);
+  const track = await fetch(`${B}/uploads/clip.vtt`);
+  assert.match(track.headers.get('content-type'), /text\/vtt/);
+  assert.ok(sid);
+});
+
+test('the WordPress export can be imported again without losing stories', async () => {
+  const admin = await as('adviser@example.edu');
+  const r = await admin.get('/admin/export/wordpress.xml');
+  assert.strictEqual(r.status, 200);
+  const file = path.join(DATA_DIR, 'export.xml');
+  fs.writeFileSync(file, await r.text());
+  const json = JSON.parse(await (await admin.get('/admin/export/content.json')).text());
+  assert.ok(json.stories.length > 10 && json.people.length && json.pages.length);
+  const other = path.join(DATA_DIR, 'roundtrip');
+  execFileSync(process.execPath, ['scripts/import.js', 'wordpress', file], { cwd: ROOT, env: { ...env, DATA_DIR: other }, stdio: 'ignore' });
+  const d2 = new (require('node:sqlite').DatabaseSync)(path.join(other, 'paper.db'));
+  const back = d2.prepare("SELECT slug, title, published_at FROM stories ORDER BY slug").all(); d2.close();
+  const orig = (() => { const d = db(); try { return d.prepare("SELECT slug, title, published_at FROM stories WHERE status = 'published' ORDER BY slug").all(); } finally { d.close(); } })();
+  assert.deepStrictEqual(back.map((s) => [s.slug, s.title, s.published_at.slice(0, 16)]), orig.map((s) => [s.slug, s.title, s.published_at.slice(0, 16)]));
+  assert.strictEqual((await (await as('ava@example.edu')).get('/admin/export/content.json')).status, 403, 'admins only');
+});
+
+test('an admin can remove a newsletter subscriber', async () => {
+  const d = db(); d.prepare("INSERT OR IGNORE INTO newsletter (email) VALUES ('reader@example.com')").run(); d.close();
+  const admin = await as('adviser@example.edu');
+  assert.match(where(await admin.post('/admin/newsletter/remove', { email: 'Reader@Example.com' })), /saved=unsubscribed/, 'case does not matter');
+  assert.strictEqual(q("SELECT COUNT(*) AS n FROM newsletter WHERE email = 'reader@example.com'").n, 0);
+  assert.match(where(await admin.post('/admin/newsletter/remove', { email: 'nobody@example.com' })), /error=/);
+});
+
 // Keep last: it locks out the test address.
 test('ten wrong passwords lock the address out for a while', async () => {
   const v = await as(null);
