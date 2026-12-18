@@ -1,0 +1,29 @@
+# One-click setup on Render (render.com): New → Blueprint → pick this repository.
+# Render asks for the values marked sync: false. See DEPLOY.md.
+services:
+  - type: web
+    name: plsms-student-press
+    runtime: docker
+    plan: starter            # a paid plan is needed for the persistent disk
+    healthCheckPath: /healthz
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: BASE_URL
+        sync: false          # e.g. https://press.yourschool.org
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_ALLOWED_DOMAIN
+        sync: false          # e.g. yourschool.org
+      - key: ADMIN_EMAILS
+        sync: false          # the adviser's and web editor's school emails
+      - key: SMTP_URL
+        sync: false          # e.g. smtps://user:password@smtp.example.com:465
+      - key: MAIL_FROM
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true

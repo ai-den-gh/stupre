@@ -20,6 +20,11 @@ app.use((req, res, next) => {
   res.set('X-Frame-Options', 'SAMEORIGIN');
   next();
 });
+// Health check for hosting platforms (before sessions, so it stays cheap).
+app.get('/healthz', (req, res) => {
+  try { require('./db').get('SELECT 1 AS ok'); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ ok: false }); }
+});
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.use(express.urlencoded({ extended: false, limit: '5mb' }));
@@ -65,5 +70,23 @@ setInterval(() => { try { stories.publishDue(); } catch (e) { console.error(e); 
 stories.publishDue();
 setInterval(() => { try { backup.runIfDue(); } catch (e) { console.error('backup failed', e); } }, 15 * 60000).unref();
 
+// Warn about production settings that are easy to forget.
+if (process.env.NODE_ENV === 'production') {
+  const missing = [];
+  if (!auth.googleConfigured()) missing.push('GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (nobody can sign in)');
+  if (!process.env.BASE_URL) missing.push('BASE_URL (share links and emails need it)');
+  if (!process.env.SMTP_URL) missing.push('SMTP_URL (notification emails are saved but not sent)');
+  for (const m of missing) console.warn('[config] Missing ' + m);
+}
+
 const port = process.env.PORT || 3000;
-app.listen(port, () => console.log(`Paper site running at http://localhost:${port}  (admin: /admin)`));
+const server = app.listen(port, () => console.log(`Paper site running at http://localhost:${port}  (admin: /admin)`));
+
+// Finish open requests and close the database cleanly when the host stops the app.
+function shutdown(signal) {
+  console.log(`${signal} received, shutting down`);
+  server.close(() => { try { require('./db').db.close(); } catch {} process.exit(0); });
+  setTimeout(() => process.exit(0), 8000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

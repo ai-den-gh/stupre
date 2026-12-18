@@ -1,0 +1,114 @@
+# Putting the site online
+
+This guide is for the faculty adviser or the student web editor. It takes about an hour, and you don't need to write any code. You'll need:
+
+- Admin access to this GitHub repository
+- Someone who can create a Google Cloud project with a school Google account. In many schools, that means the IT department.
+- A web address (domain), such as `press.yourschool.org`. Ask your school's IT department for a subdomain, or buy one.
+- Around $7 to $25 a month for hosting. Prices change, so check before you sign up.
+
+## 1. Set up Google sign-in
+
+Staff sign in with their school Google accounts, so nobody shares passwords. Two-factor authentication comes from those accounts, so make sure it's turned on for editors and admins.
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and sign in with a school account.
+2. Create a project named "Student Press website".
+3. Open **APIs & Services → OAuth consent screen**. Choose **Internal**, which limits sign-in to your school's accounts, then fill in the app name and a contact email.
+4. Open **APIs & Services → Credentials → Create credentials → OAuth client ID**.
+   - Application type: **Web application**
+   - Authorized redirect URI: `https://YOUR-DOMAIN/admin/auth/google/callback`
+5. Copy the **Client ID** and **Client secret**. You'll paste them in step 3.
+
+If you see "Internal" greyed out, your school's Google admin has to create the project, or approve it.
+
+## 2. Set up email (optional, but recommended)
+
+The site emails writers when an editor publishes their story or asks for changes. Without email settings, those messages are saved under **Users & site → Recent notification emails** but not sent.
+
+You need an SMTP address in this form: `smtps://USERNAME:PASSWORD@SMTP-SERVER:465`
+
+- **School Google Workspace:** ask IT to set up the SMTP relay, or use a staff account with an app password: `smtps://press@yourschool.org:APP-PASSWORD@smtp.gmail.com:465`
+- **An email service** such as Postmark, Mailgun or Amazon SES. These give you the server, username and password.
+
+## 3. Put the site online
+
+### Option A: Render (easiest)
+
+1. Create an account at [render.com](https://render.com) and connect GitHub.
+2. Choose **New → Blueprint**, then pick this repository. Render reads `render.yaml`.
+3. Fill in the values it asks for:
+
+   | Setting | Value |
+   | --- | --- |
+   | `BASE_URL` | `https://YOUR-DOMAIN` |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 1 |
+   | `GOOGLE_ALLOWED_DOMAIN` | Your school's email domain, e.g. `yourschool.org` |
+   | `ADMIN_EMAILS` | The adviser's and web editor's school emails, separated by commas |
+   | `SMTP_URL`, `MAIL_FROM` | From step 2, e.g. `MAIL_FROM=PLSMS Student Press <press@yourschool.org>` |
+
+4. Click **Apply**. The first build takes a few minutes.
+5. Under **Settings → Custom Domains**, add your domain and create the DNS record Render shows you. HTTPS is set up for you.
+
+The blueprint uses a paid plan, because the database and photos need a disk that survives restarts.
+
+### Option B: Any server that runs Docker
+
+```bash
+docker build -t plsms-press .
+docker run -d --name press --restart unless-stopped -p 3000:3000 \
+  -v press-data:/data \
+  -e BASE_URL=https://YOUR-DOMAIN \
+  -e GOOGLE_CLIENT_ID=... -e GOOGLE_CLIENT_SECRET=... \
+  -e GOOGLE_ALLOWED_DOMAIN=yourschool.org \
+  -e ADMIN_EMAILS=adviser@yourschool.org \
+  -e SMTP_URL=... -e MAIL_FROM=... \
+  plsms-press
+```
+
+Put a web server that handles HTTPS in front of it, such as Caddy (`press.yourschool.org { reverse_proxy localhost:3000 }`). Everything the site stores is in the `press-data` volume.
+
+## 4. First sign-in
+
+1. Go to `https://YOUR-DOMAIN/admin` and sign in with an email from `ADMIN_EMAILS`. You become an admin.
+2. Under **Users & site**:
+   - Set the site name, the "Student-run since" year, the accent color and the logo.
+   - Add each staff member's school email and role. Tick the sections each section editor runs.
+   - Leave **Admins can publish** off unless the paper decides otherwise.
+3. Under **Sections**, rename, add or remove sections to match the paper.
+4. Under **Pages**, edit About, Contact and the Corrections policy.
+5. Have editors read **How to publish** in the admin sidebar.
+
+## 5. Bring over old stories (if any)
+
+From a WordPress site, use **Tools → Export → Posts** to download an `.xml` file. From anything else, make a spreadsheet with the columns described at the top of `scripts/import.js` and save it as CSV.
+
+Run the import on the server. On Render, use the service's **Shell** tab.
+
+```bash
+# Try it first without changing anything:
+node scripts/import.js wordpress export.xml --dry-run --section-map "Campus News=news,Op-Ed=opinion"
+# Then for real, copying photos from the old site:
+node scripts/import.js wordpress export.xml --download-images --section-map "Campus News=news,Op-Ed=opinion"
+```
+
+Stories keep their original dates, bylines, sections, tags and web addresses (as `/section/old-address`). Running the import twice is safe, because stories already there are skipped. Old writers who aren't on staff are added as alumni.
+
+## Backups
+
+The site copies the database and all uploads every night after 3 a.m. and keeps the last 14 days, in `/data/backups/`. Those backups are on the same disk as the site, so also copy one somewhere else every month (for example, download it to a school drive). On Render, Shell lets you run `npm run backup` and download the newest folder.
+
+**To restore**, stop the site, replace `/data/paper.db` and `/data/uploads/` with the copies from a backup folder, and start it again.
+
+## Handing over each year
+
+Before the web editor graduates:
+
+- [ ] Give the next web editor admin under **Users & site**, and access to the hosting account and the Google Cloud project.
+- [ ] Set graduating staff to **Alumni** under **Staff**. Their bylines stay up, but they can't sign in.
+- [ ] Download a backup to a school drive.
+- [ ] Make sure the adviser can sign in to the hosting account and pay the bill.
+
+## Checking that it's working
+
+- `https://YOUR-DOMAIN/healthz` should show `{"ok":true}`.
+- The hosting logs list any missing settings at startup. They start with `[config] Missing`.

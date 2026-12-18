@@ -1,0 +1,90 @@
+<%- include('_head') %>
+<div class="help">
+<h1>How to publish</h1>
+<p class="lead">Everything on the public site is changed from here. You’re signed in as <strong><%= ROLE_LABELS[user.role] %></strong>, so the parts that apply to you are marked <span class="you">you</span>.</p>
+
+<nav class="help-toc"><a href="#write">Write a story</a><a href="#photos">Photos</a><a href="#review">Review and publish</a><a href="#homepage">Homepage</a><a href="#fix">Fix a mistake</a><a href="#staff">Staff changes</a><a href="#trouble">If something goes wrong</a></nav>
+
+<section id="write">
+<h2>1. Write a story <span class="you">you</span></h2>
+<ol>
+  <li>Click <strong>+ New story</strong> on the Dashboard or Stories page.</li>
+  <li>Type the <strong>headline</strong>, then a one-line <strong>dek</strong> (summary) under it.</li>
+  <li>Write the story in the big box. It works like Google Docs: <kbd>Enter</kbd> starts a new paragraph, and pasting from a Google Doc keeps your paragraphs. Select text and use <strong>B</strong>, <em>I</em> or 🔗 to format it.</li>
+  <li>Use the toolbar to add a <strong>subheading</strong>, <strong>image</strong>, <strong>pull quote</strong>, <strong>embed</strong> (YouTube, Instagram, X or Google Maps link) or <strong>photo gallery</strong>. Hover over a block to move it ↑↓ or delete it ✕.</li>
+  <li>On the right, pick the <strong>section</strong>, check the <strong>authors</strong> (add co-writers), add <strong>tags</strong> and a <strong>featured image</strong>. Tick <strong>Opinion piece</strong> for columns and editorials.</li>
+  <li>Your work saves itself every 10 seconds. Check the top of the page for “Saved”.</li>
+  <li>Click <strong>Preview ↗</strong> to see it exactly as readers will.</li>
+  <li>When it’s ready, click <strong>Submit for review</strong>. The story locks while your editor reads it.</li>
+</ol>
+<p>If your editor clicks <strong>Request changes</strong>, you’ll get an email. Their note shows at the top of the story, and their comments show on the right (paragraphs with a comment have a yellow bar). Make the changes and submit again.</p>
+</section>
+
+<section id="photos">
+<h2>2. Photos and other files <span class="you">you</span></h2>
+<ul>
+  <li>Upload from the <strong>Media</strong> page, or straight from the image picker in a story.</li>
+  <li><strong>Alt text is required.</strong> Describe what the photo shows for readers who use screen readers, e.g. “Senior Maya Lopez heads the ball past a defender.” Don’t start with “Image of”.</li>
+  <li>Always set the <strong>photo credit</strong>. Pick the staff photographer, or type a name for someone outside the paper.</li>
+  <li>Upload the full-size photo. The site resizes and compresses it for you.</li>
+</ul>
+</section>
+
+<section id="review" class="<%= atLeast(user, 'section_editor') ? '' : 'not-mine' %>">
+<h2>3. Review and publish <% if (atLeast(user, 'section_editor')) { %><span class="you">you</span><% } %></h2>
+<p>Only editors can make a story live. Section editors publish in their own sections, and the editor-in-chief can publish anywhere.</p>
+<ol>
+  <li>Stories waiting for you are under <strong>Waiting for review</strong> on the Dashboard.</li>
+  <li>Read it, fix small things yourself, and leave comments with 💬 next to a paragraph.</li>
+  <li>Then do one of these:
+    <ul>
+      <li><strong>Publish now</strong>: it goes live right away.</li>
+      <li><strong>Schedule</strong>: pick a date and time first. It goes live on its own.</li>
+      <li><strong>Request changes</strong>: write a note for the writer, who gets an email.</li>
+    </ul>
+  </li>
+</ol>
+<p>Before publishing, check the headline, spelling of every name, the section, the byline, photo credits and alt text.</p>
+</section>
+
+<section id="homepage" class="<%= atLeast(user, 'eic') ? '' : 'not-mine' %>">
+<h2>4. Run the homepage <% if (atLeast(user, 'eic')) { %><span class="you">you</span><% } %></h2>
+<ol>
+  <li>Open <strong>Homepage</strong>.</li>
+  <li>Drag a published story from the right into the <strong>Lead story</strong> slot, and others into the top-story slots. You can also click a story, then click a slot.</li>
+  <li>Drag the section rows to change their order, or tick <strong>Hide</strong>.</li>
+  <li>For breaking news, type the banner text, add a link, and set a <strong>take down</strong> time so it removes itself.</li>
+  <li>Click <strong>Publish layout</strong>. Until then, nothing changes for readers.</li>
+</ol>
+</section>
+
+<section id="fix">
+<h2>5. Fix a mistake after publishing</h2>
+<ul>
+  <li><strong>Small fix</strong> (typo, broken link): an editor edits the story and clicks <strong>Update live story</strong>. Readers see an “Updated” time.</li>
+  <li><strong>Error of fact</strong>: the editor-in-chief opens <strong>Add correction</strong> in the story’s side panel, e.g. “An earlier version of this story misspelled Ms. Lee’s name.” The note is dated and stays at the bottom of the story. Never quietly change a fact.</li>
+  <li><strong>Take a story down</strong>: an editor clicks <strong>Unpublish</strong>. It disappears from the site but stays saved here. Only an admin can delete a story for good.</li>
+  <li><strong>Undo an edit</strong>: open <strong>History → Revision history</strong> in the story and click <strong>Restore</strong>.</li>
+</ul>
+</section>
+
+<section id="staff" class="<%= atLeast(user, 'eic') ? '' : 'not-mine' %>">
+<h2>6. Staff changes <% if (atLeast(user, 'eic')) { %><span class="you">you</span><% } %></h2>
+<ul>
+  <li><strong>New staff member</strong>: an admin adds their school email under <strong>Users &amp; site</strong>, picks their role, and (for section editors) ticks their sections. They sign in with their school Google account.</li>
+  <li><strong>Profile, photo and title</strong>: the editor-in-chief edits them under <strong>Staff</strong>.</li>
+  <li><strong>Graduation</strong>: set their staff profile to <strong>Alumni</strong>. They can no longer sign in, but their bylines and author page stay up.</li>
+</ul>
+</section>
+
+<section id="trouble">
+<h2>If something goes wrong</h2>
+<ul>
+  <li><strong>“Form expired”</strong>: reload the page and try again. Your story was autosaved.</li>
+  <li><strong>Can’t edit a story</strong>: it’s probably in review. Ask your editor to request changes.</li>
+  <li><strong>Can’t sign in</strong>: use your school Google account. If it still fails, ask the adviser or web editor to add you.</li>
+  <li><strong>Anything else</strong>: tell the web editor what you clicked and what you saw.</li>
+</ul>
+</section>
+</div>
+<%- include('_foot') %>

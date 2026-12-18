@@ -41,6 +41,8 @@ router.get('/', requireUser, (req, res) => {
   });
 });
 
+router.get('/help', requireUser, (req, res) => res.render('admin/help', { title: 'How to publish' }));
+
 // ---------- Media library ----------
 router.get('/media', requireUser, (req, res) => {
   const type = req.query.type || '';

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:excerpt="http://wordpress.org/export/1.2/excerpt/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wp="http://wordpress.org/export/1.2/">
+<channel>
+  <title>Old Paper</title>
+  <wp:author><wp:author_login><![CDATA[jdoe]]></wp:author_login><wp:author_display_name><![CDATA[Jane Doe]]></wp:author_display_name></wp:author>
+  <wp:author><wp:author_login><![CDATA[webmaster]]></wp:author_login><wp:author_display_name><![CDATA[Web Master]]></wp:author_display_name></wp:author>
+  <item>
+    <title>photo.png</title>
+    <wp:post_id>50</wp:post_id>
+    <wp:post_type><![CDATA[attachment]]></wp:post_type>
+    <wp:attachment_url><![CDATA[IMGBASE/photo.png]]></wp:attachment_url>
+    <wp:postmeta><wp:meta_key><![CDATA[_wp_attachment_image_alt]]></wp:meta_key><wp:meta_value><![CDATA[Students at the rally]]></wp:meta_value></wp:postmeta>
+  </item>
+  <item>
+    <title>Students rally for longer lunch &amp; more seating</title>
+    <dc:creator><![CDATA[jdoe]]></dc:creator>
+    <content:encoded><![CDATA[<p>About 200 students gathered on <strong>Friday</strong>.</p>
+[caption id="attachment_50" align="aligncenter" width="300"]<img src="IMGBASE/photo-300x200.png" alt="" width="300" height="200" /> The rally outside the gym.[/caption]
+<h3>What they want</h3>
+<blockquote>We need more than 25 minutes.</blockquote>
+<p>The principal said she would meet with organizers.<script>alert(1)</script></p>]]></content:encoded>
+    <excerpt:encoded><![CDATA[Organizers say 25 minutes isn't enough.]]></excerpt:encoded>
+    <wp:post_id>51</wp:post_id>
+    <wp:post_date_gmt><![CDATA[2019-03-08 15:30:00]]></wp:post_date_gmt>
+    <wp:post_name><![CDATA[students-rally-for-longer-lunch]]></wp:post_name>
+    <wp:status><![CDATA[publish]]></wp:status>
+    <wp:post_type><![CDATA[post]]></wp:post_type>
+    <category domain="category" nicename="campus-news"><![CDATA[Campus News]]></category>
+    <category domain="post_tag" nicename="lunch"><![CDATA[lunch]]></category>
+    <wp:postmeta><wp:meta_key><![CDATA[_thumbnail_id]]></wp:meta_key><wp:meta_value><![CDATA[50]]></wp:meta_value></wp:postmeta>
+  </item>
+  <item>
+    <title>Column: Why I quit social media</title>
+    <dc:creator><![CDATA[webmaster]]></dc:creator>
+    <content:encoded><![CDATA[It started in October.
+
+I deleted the apps one by one.
+Then I felt better.
+
+https://www.youtube.com/watch?v=dQw4w9WgXcQ
+
+That's the whole story.]]></content:encoded>
+    <wp:post_id>52</wp:post_id>
+    <wp:post_date_gmt><![CDATA[2018-11-02 12:00:00]]></wp:post_date_gmt>
+    <wp:post_name><![CDATA[why-i-quit-social-media]]></wp:post_name>
+    <wp:status><![CDATA[publish]]></wp:status>
+    <wp:post_type><![CDATA[post]]></wp:post_type>
+    <category domain="category" nicename="op-ed"><![CDATA[Op-Ed]]></category>
+    <wp:postmeta><wp:meta_key><![CDATA[byline]]></wp:meta_key><wp:meta_value><![CDATA[Chris Lee and Pat Morgan]]></wp:meta_value></wp:postmeta>
+  </item>
+  <item>
+    <title>Unfinished draft</title>
+    <dc:creator><![CDATA[jdoe]]></dc:creator>
+    <content:encoded><![CDATA[<p>Not done.</p>]]></content:encoded>
+    <wp:post_id>53</wp:post_id>
+    <wp:status><![CDATA[draft]]></wp:status>
+    <wp:post_type><![CDATA[post]]></wp:post_type>
+  </item>
+</channel>
+</rss>

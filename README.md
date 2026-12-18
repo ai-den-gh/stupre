@@ -23,12 +23,14 @@ In development, `/admin/login` lets you sign in as any account, with no password
 | `GOOGLE_ALLOWED_DOMAIN` | Only accept accounts from this domain (can also be set under Users & site) |
 | `ADMIN_EMAILS` | Comma-separated emails that get an admin account the first time they sign in |
 | `SESSION_SECRET` | Optional; one is generated and saved if left out |
-| `SMTP_URL`, `MAIL_FROM` | Send notification emails (run `npm i nodemailer`). Without these, emails are saved and listed under Users & site |
+| `SMTP_URL`, `MAIL_FROM` | Send notification emails. Without these, emails are saved and listed under Users & site |
 | `DATA_DIR`, `BACKUP_DIR`, `PORT` | Where the database and uploads live (default `data/`), where backups go, and the port |
 
 Two-factor authentication comes from the school's Google accounts, so turn it on there for editors and admins.
 
 **Built in:** scheduled stories publish themselves (checked every 30 seconds). A backup of the database and uploads runs every night after 3 a.m. and keeps 14 days (`npm run backup` runs one now). Uploaded photos are resized to 2000 px and compressed to WebP, with a thumbnail. Alt text is required for images.
+
+**Putting it online:** see [DEPLOY.md](DEPLOY.md) for hosting (Docker or Render), Google sign-in, email, backups, and importing an old archive with `npm run import`. Staff instructions are built into the admin under **How to publish**.
 
 **Code map:** `src/server.js` (app), `src/routes/public.js` (reader pages), `src/routes/admin*.js` (admin), `src/permissions.js` (who can do what), `src/stories.js` (workflow, homepage layout), `views/` (EJS templates), `public/` (CSS and browser JS).
 

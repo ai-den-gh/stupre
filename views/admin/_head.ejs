@@ -25,6 +25,7 @@
     <a href="/admin/staff" class="<%= path.startsWith('/staff') ? 'on' : '' %>">Staff</a>
     <% } %>
     <% if (atLeast(user, 'section_editor')) { %><a href="/admin/inbox" class="<%= path.startsWith('/inbox') ? 'on' : '' %>">Inbox<% if (inboxCount) { %> <span class="count"><%= inboxCount %></span><% } %></a><% } %>
+    <a href="/admin/help" class="<%= path.startsWith('/help') ? 'on' : '' %>">How to publish</a>
     <% if (atLeast(user, 'admin')) { %><a href="/admin/users" class="<%= path.startsWith('/users') ? 'on' : '' %>">Users &amp; site</a><% } %>
   </nav>
   <div class="admin-me">
