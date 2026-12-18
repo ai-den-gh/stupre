@@ -103,19 +103,15 @@
   </aside>
 </form>
 <% if (canDelete) { %>
-<form method="post" action="/admin/stories/<%= story.id %>/delete" class="delete-form" onsubmit="return confirm('Delete this story permanently? This can’t be undone.')">
+<form method="post" action="/admin/stories/<%= story.id %>/delete" class="delete-form" data-confirm="Delete this story permanently? This can’t be undone.">
   <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike danger small">Delete permanently</button>
 </form>
 <% } %>
-<script>
-window.EDITOR = {
-  blocks: <%- blocksJson.replace(/</g, '\\u003c') %>,
-  media: <%- mediaIndex.replace(/</g, '\\u003c') %>,
-  comments: <%- JSON.stringify(comments).replace(/</g, '\\u003c') %>,
-  people: <%- JSON.stringify(people.filter(function (p) { return p.status === 'active'; })).replace(/</g, '\\u003c') %>,
-  readOnly: <%= ro %>, live: <%= live || story.status === 'scheduled' %>, storyId: <%= story.id %>
-};
-</script>
+<script type="application/json" id="editor-data"><%- JSON.stringify({
+  blocks: JSON.parse(blocksJson), media: JSON.parse(mediaIndex), comments: comments,
+  people: people.filter(function (p) { return p.status === 'active'; }),
+  readOnly: ro, live: live || story.status === 'scheduled', storyId: story.id
+}).replace(/</g, '\\u003c') %></script>
 <script src="/static/js/blocks.js"></script>
 <script src="/static/js/editor.js"></script>
 <%- include('_foot') %>

@@ -1,6 +1,6 @@
 /* Homepage editor: drag stories into slots, reorder section rows, set the banner. */
 (function () {
-  const { layout, stories, sections } = window.HP;
+  const { layout, stories, sections } = JSON.parse(document.getElementById('hp-data').textContent);
   const csrf = document.querySelector('meta[name=csrf]').content;
   const state = document.getElementById('hp-state');
   let picked = null; // story chosen by click (keyboard/mouse alternative to dragging)
@@ -46,7 +46,7 @@
     slot.addEventListener('click', (e) => { if (picked && !e.target.closest('.slot-x')) place(slot, picked); });
     // Keyboard: Tab to a slot, Enter or Space places the story chosen on the right.
     slot.tabIndex = 0;
-    slot.setAttribute('role', 'button');
+    slot.setAttribute('role', 'group');
     slot.addEventListener('keydown', (e) => {
       if ((e.key === 'Enter' || e.key === ' ') && e.target === slot && picked) { e.preventDefault(); place(slot, picked); }
     });

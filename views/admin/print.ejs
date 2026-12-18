@@ -27,7 +27,7 @@
         <button class="btn btn-small">Save</button>
       </form>
     </td>
-    <td><form method="post" action="/admin/print?_csrf=<%= csrf %>" enctype="multipart/form-data" onsubmit="return confirm('Remove this issue from the archive?')"><input type="hidden" name="id" value="<%= i.id %>"><input type="hidden" name="action" value="delete"><button class="linklike danger small">Remove</button></form></td>
+    <td><form method="post" action="/admin/print?_csrf=<%= csrf %>" enctype="multipart/form-data" data-confirm="Remove this issue from the archive?"><input type="hidden" name="id" value="<%= i.id %>"><input type="hidden" name="action" value="delete"><button class="linklike danger small">Remove</button></form></td>
   </tr>
   <% }) %>
   <% if (!issues.length) { %><tr><td colspan="5" class="muted">No issues yet.</td></tr><% } %>

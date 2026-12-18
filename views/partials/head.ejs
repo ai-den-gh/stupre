@@ -5,13 +5,30 @@
 <meta name="viewport" content="width=1024">
 <title><%= title ? title + ' | ' + settings.site_name : settings.site_name %></title>
 <meta name="description" content="<%= description || settings.tagline %>">
-<meta property="og:title" content="<%= title || settings.site_name %>">
+<link rel="canonical" href="<%= baseUrl + path %>">
 <meta property="og:site_name" content="<%= settings.site_name %>">
-<% if (typeof ogImage !== 'undefined' && ogImage) { %><meta property="og:image" content="/uploads/<%= ogImage %>"><% } %>
+<meta property="og:title" content="<%= typeof story !== 'undefined' ? story.title : (title || settings.site_name) %>">
+<meta property="og:description" content="<%= description || settings.tagline %>">
+<meta property="og:url" content="<%= baseUrl + path %>">
+<% if (typeof story !== 'undefined') { %>
+<meta property="og:type" content="article">
+<% if (story.published_at) { %><meta property="article:published_time" content="<%= story.published_at %>"><% } %>
+<% if (story.updated_at) { %><meta property="article:modified_time" content="<%= story.updated_at %>"><% } %>
+<% if (story.section_name) { %><meta property="article:section" content="<%= story.is_opinion ? 'Opinion' : story.section_name %>"><% } %>
+<% } else { %><meta property="og:type" content="website"><% } %>
+<% const shareImg = typeof story !== 'undefined' && story.image ? story.image : logo; %>
+<% if (shareImg) { %>
+<meta property="og:image" content="<%= baseUrl + mediaUrl(shareImg) %>">
+<% if (shareImg.width) { %><meta property="og:image:width" content="<%= shareImg.width %>"><meta property="og:image:height" content="<%= shareImg.height %>"><% } %>
+<meta property="og:image:alt" content="<%= shareImg.alt %>">
+<meta name="twitter:card" content="summary_large_image">
+<% } else { %><meta name="twitter:card" content="summary"><% } %>
+<% if (typeof preview !== 'undefined' && preview) { %><meta name="robots" content="noindex"><% } %>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/site.css">
+<script src="/static/js/site.js" defer></script>
 <link rel="alternate" type="application/rss+xml" title="<%= settings.site_name %>" href="/feed.xml">
 <style>:root{--accent:<%= settings.accent_color %>;--opinion-tint:<%= settings.opinion_color %>}</style>
 </head>

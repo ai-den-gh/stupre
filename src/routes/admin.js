@@ -126,6 +126,10 @@ router.post('/sections', requireRole('eic'), (req, res) => {
     const slug = uniqueSlug('sections', b.slug || name);
     if (get('SELECT 1 AS x FROM pages WHERE slug = ?', slug) || RESERVED.includes(slug)) return res.redirect('/admin/sections?error=' + encodeURIComponent(`The address /${slug} is already used.`));
     run('INSERT INTO sections (name, slug, description, nav_order) VALUES (?, ?, ?, (SELECT COALESCE(MAX(nav_order), 0) + 1 FROM sections))', name, slug, String(b.description || ''));
+  } else if (b.delete_id) {
+    const n = get('SELECT COUNT(*) AS n FROM stories WHERE section_id = ?', b.delete_id).n;
+    if (n) return res.redirect('/admin/sections?error=' + encodeURIComponent('Move or delete this section’s stories first.'));
+    run('DELETE FROM sections WHERE id = ?', b.delete_id);
   } else if (b.action === 'save') {
     const ids = [].concat(b.id || []);
     tx(() => ids.forEach((id, i) => {

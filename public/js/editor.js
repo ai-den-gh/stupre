@@ -1,6 +1,6 @@
 /* Story editor page: autosave every 10 seconds, preview, authors, featured image, comments. */
 (function () {
-  const E = window.EDITOR;
+  const E = JSON.parse(document.getElementById('editor-data').textContent);
   const form = document.getElementById('story-form');
   const bodyInput = document.getElementById('body-input');
   const state = document.getElementById('save-state');
@@ -69,8 +69,7 @@
   };
 
   form.addEventListener('submit', (e) => {
-    const btn = e.submitter;
-    if (btn && btn.dataset.confirm && !confirm(btn.dataset.confirm)) { e.preventDefault(); return; }
+    if (e.defaultPrevented) return; // cancelled in a confirm prompt (admin.js)
     sync(); submitting = true;
   });
   window.addEventListener('beforeunload', (e) => { if (dirty && !submitting) { e.preventDefault(); e.returnValue = ''; } });

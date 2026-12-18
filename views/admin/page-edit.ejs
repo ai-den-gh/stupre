@@ -7,13 +7,9 @@
   <% if (page.slug === 'contact') { %><p class="small muted">The tip and letter form is added below this text automatically.</p><% } %>
   <div id="block-editor"></div>
   <div class="page-edit-actions"><button class="btn btn-primary">Save page</button>
-  <% if (!['about', 'contact', 'corrections-policy'].includes(page.slug)) { %><button name="action" value="delete" class="linklike danger small" onclick="return confirm('Delete this page?')">Delete page</button><% } %></div>
+  <% if (!['about', 'contact', 'corrections-policy'].includes(page.slug)) { %><button name="action" value="delete" class="linklike danger small" data-confirm="Delete this page?">Delete page</button><% } %></div>
 </form>
 <script src="/static/js/blocks.js"></script>
-<script>
-(function () {
-  const ed = BlockEditor(document.getElementById('block-editor'), { blocks: <%- blocksJson.replace(/</g, '\\u003c') %>, media: <%- mediaIndex.replace(/</g, '\\u003c') %> });
-  document.getElementById('page-form').addEventListener('submit', function () { document.getElementById('body-input').value = JSON.stringify(ed.serialize()); });
-})();
-</script>
+<script type="application/json" id="page-data"><%- JSON.stringify({ blocks: JSON.parse(blocksJson), media: JSON.parse(mediaIndex) }).replace(/</g, '\\u003c') %></script>
+<script src="/static/js/page-edit.js"></script>
 <%- include('_foot') %>

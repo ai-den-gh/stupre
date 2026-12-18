@@ -33,13 +33,7 @@
     <ul id="hp-results" class="hp-results"></ul>
   </aside>
 </div>
-<script>
-window.HP = {
-  layout: <%- JSON.stringify(layout).replace(/</g, '\\u003c') %>,
-  stories: <%- JSON.stringify(storyMap).replace(/</g, '\\u003c') %>,
-  sections: <%- JSON.stringify(sections).replace(/</g, '\\u003c') %>
-};
-</script>
+<script type="application/json" id="hp-data"><%- JSON.stringify({ layout: layout, stories: storyMap, sections: sections }).replace(/</g, '\\u003c') %></script>
 <script src="/static/js/blocks.js"></script>
 <script src="/static/js/homepage.js"></script>
 <%- include('_foot') %>

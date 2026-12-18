@@ -12,6 +12,6 @@
   <label class="field"><span>Photo</span><% if (person.photo) { %><img src="<%= mediaUrl(person.photo, true) %>" alt="" class="avatar-md"><% } %><input type="file" name="photo" accept="image/*"></label>
   <label class="field"><span>Status</span><select name="status"><option value="active">Active</option><option value="alumni" <%= person.status === 'alumni' ? 'selected' : '' %>>Alumni (graduated: loses admin access, bylines stay)</option></select></label>
   <div class="span-all"><button class="btn btn-primary">Save</button>
-  <% if (person.id) { %><button name="action" value="delete" class="linklike danger small" formnovalidate onclick="return confirm('Delete this profile?')">Delete</button><% } %></div>
+  <% if (person.id) { %><button name="action" value="delete" class="linklike danger small" formnovalidate data-confirm="Delete this profile?">Delete</button><% } %></div>
 </form>
 <%- include('_foot') %>

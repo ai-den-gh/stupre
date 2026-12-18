@@ -8,7 +8,7 @@
   <p class="tip-body"><%= t.message %></p>
   <form method="post" action="/admin/inbox/<%= t.id %><%= show ? '?show=handled' : '' %>" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
     <button class="btn btn-small"><%= t.handled ? 'Mark as new' : 'Mark handled' %></button>
-    <% if (atLeast(user, 'eic')) { %><button name="action" value="delete" class="linklike danger small" onclick="return confirm('Delete this message?')">Delete</button><% } %>
+    <% if (atLeast(user, 'eic')) { %><button name="action" value="delete" class="linklike danger small" data-confirm="Delete this message?">Delete</button><% } %>
   </form>
 </article>
 <% }) %>

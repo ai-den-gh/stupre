@@ -18,6 +18,21 @@ app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.set('X-Frame-Options', 'SAMEORIGIN');
+  // Only scripts the site ships (plus the Instagram and X embed scripts) can run.
+  res.set('Content-Security-Policy', [
+    "default-src 'self'",
+    "script-src 'self' https://www.instagram.com https://platform.twitter.com",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data: https:",
+    "media-src 'self'",
+    "frame-src https://www.youtube-nocookie.com https://www.google.com https://www.instagram.com https://platform.twitter.com https://syndication.twitter.com",
+    "connect-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; '));
   next();
 });
 // Health check for hosting platforms (before sessions, so it stays cheap).
@@ -25,6 +40,7 @@ app.get('/healthz', (req, res) => {
   try { require('./db').get('SELECT 1 AS ok'); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ ok: false }); }
 });
+app.use(require('compression')());
 app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
 app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.use(express.urlencoded({ extended: false, limit: '5mb' }));
@@ -45,6 +61,7 @@ app.use((req, res, next) => {
     banner: stories.activeBanner(),
     logo: util.getMedia(settings.logo_id),
     path: req.path,
+    baseUrl: process.env.BASE_URL || `${req.protocol}://${req.get('host')}`,
     title: '',
     description: '',
   });
@@ -62,7 +79,7 @@ app.use((err, req, res, next) => {
   if (status >= 500) console.error(err);
   const message = err.expose ? err.message : 'Something went wrong. The error has been logged.';
   if (req.path.startsWith('/admin') && req.accepts(['html', 'json']) === 'json') return res.status(status).json({ error: message });
-  res.status(status).send(`<!DOCTYPE html><meta charset="utf-8"><title>Error</title><body style="font:16px system-ui;max-width:560px;margin:80px auto;padding:0 20px"><h1 style="font-size:22px">${status === 403 ? 'Not allowed' : status === 404 ? 'Not found' : 'Something went wrong'}</h1><p>${util.esc(message)}</p><p><a href="javascript:history.back()">← Go back</a></p></body>`);
+  res.status(status).send(`<!DOCTYPE html><meta charset="utf-8"><title>Error</title><body style="font:16px system-ui;max-width:560px;margin:80px auto;padding:0 20px"><h1 style="font-size:22px">${status === 403 ? 'Not allowed' : status === 404 ? 'Not found' : 'Something went wrong'}</h1><p>${util.esc(message)}</p><p><a href="${req.path.startsWith('/admin') ? '/admin' : '/'}">← Back</a></p></body>`);
 });
 
 // Background jobs: scheduled publishing every 30 s, nightly backup.

@@ -1,4 +1,13 @@
 <%- include('../partials/head') %>
+<script type="application/ld+json"><%- JSON.stringify({
+  '@context': 'https://schema.org', '@type': story.is_opinion ? 'OpinionNewsArticle' : 'NewsArticle',
+  headline: story.title, description: story.dek || undefined,
+  image: story.image ? [baseUrl + mediaUrl(story.image)] : undefined,
+  datePublished: story.published_at || undefined, dateModified: story.updated_at || story.published_at || undefined,
+  author: story.authors.map(function (a) { return { '@type': 'Person', name: a.name, url: baseUrl + '/author/' + a.slug }; }),
+  publisher: { '@type': 'NewsMediaOrganization', name: settings.site_name, url: baseUrl + '/', logo: logo ? { '@type': 'ImageObject', url: baseUrl + mediaUrl(logo) } : undefined },
+  mainEntityOfPage: baseUrl + story.url, articleSection: story.section_name || undefined, keywords: story.tags.join(', ') || undefined
+}).replace(/</g, '\\u003c') %></script>
 <% if (preview) { %><div class="preview-bar">Preview: this is how readers will see it. Status: <strong><%= STATUS_LABELS[story.status] %></strong>. <a href="/admin/stories/<%= story.id %>">Back to editor</a></div><% } %>
 <article class="article <%= story.is_opinion ? 'is-opinion' : '' %>">
   <header class="article-head">
@@ -37,7 +46,7 @@
         <a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=<%= encodeURIComponent(shareUrl) %>">Facebook</a>
         <a target="_blank" rel="noopener" href="https://x.com/intent/post?url=<%= encodeURIComponent(shareUrl) %>&text=<%= encodeURIComponent(story.title) %>">X</a>
         <a href="mailto:?subject=<%= encodeURIComponent(story.title) %>&body=<%= encodeURIComponent(shareUrl) %>">Email</a>
-        <button type="button" class="linklike" onclick="navigator.clipboard.writeText(location.href);this.textContent='Copied!'">Copy link</button>
+        <button type="button" class="linklike" data-copy-link>Copy link</button>
       </section>
       <%- include('../partials/mostread', { list: mostRead, heading: 'Most read' }) %>
     </aside>
