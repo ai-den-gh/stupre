@@ -4,10 +4,11 @@
 const env = process.env;
 const entries = () => Object.entries(env).filter(([, v]) => typeof v === 'string' && v);
 
-if (!env.DATABASE_URL && !env.TURSO_DATABASE_URL) {
+const isLibsql = (u) => /^libsql:\/\//.test(u || '');
+if (!isLibsql(env.DATABASE_URL) && !isLibsql(env.TURSO_DATABASE_URL)) {
   const hit = entries().find(([k, v]) => /^libsql:\/\//.test(v) && /URL$/.test(k));
   if (hit) {
-    env.DATABASE_URL = hit[1];
+    env.TURSO_DATABASE_URL = hit[1];
     if (!env.DATABASE_AUTH_TOKEN && !env.TURSO_AUTH_TOKEN) {
       const prefix = hit[0].replace(/(DATABASE_)?URL$/, '');
       const token = env[prefix + 'AUTH_TOKEN'] || env[prefix + 'DATABASE_AUTH_TOKEN']

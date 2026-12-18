@@ -61,7 +61,8 @@ const safeError = (e) => String((e && (e.code ? e.code + ': ' : '') + (e.message
 
 if (db.NEEDS_SETUP) {
   app.use((req, res, next) => (req.path.startsWith('/static/') ? next() : setupPage(res,
-    'The site found no Turso database settings (<code>DATABASE_URL</code> or <code>TURSO_DATABASE_URL</code>, or one ending in <code>_DATABASE_URL</code>). On Vercel, the site keeps everything in a Turso database, because Vercel doesn’t keep files.')));
+    (db.IGNORED_DB_URL ? 'The project has a database setting, but not for a Turso database: <code>DATABASE_URL</code> points to another kind of database (for example Postgres or Neon), which this site can’t use. ' : 'The site found no Turso database settings (<code>TURSO_DATABASE_URL</code> or <code>DATABASE_URL</code>, or one ending in <code>_DATABASE_URL</code>). ')
+    + 'On Vercel, the site keeps everything in a Turso database, because Vercel doesn’t keep files.')));
 }
 
 // Health check for hosting platforms (before sessions, so it stays cheap).
