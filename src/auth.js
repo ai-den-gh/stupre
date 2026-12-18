@@ -146,7 +146,10 @@ function signIn(req, user) {
   return new Promise((resolve, reject) => req.session.regenerate((err) => {
     if (err) return reject(err);
     req.session.userId = user.id;
-    run('UPDATE users SET last_login = ? WHERE id = ?', now(), user.id).then(() => resolve(), reject);
+    // Save before redirecting. Otherwise the session library sends the redirect first and saves
+    // after, and with a database across the network (Turso) the browser can reach the next page
+    // before the session exists, and land back on the sign-in page.
+    req.session.save((e) => (e ? reject(e) : run('UPDATE users SET last_login = ? WHERE id = ?', now(), user.id).then(() => resolve(), reject)));
   }));
 }
 
@@ -192,6 +195,7 @@ router.get('/login/google', async (req, res) => {
   if (!googleConfigured()) return res.redirect('/admin/login');
   const state = crypto.randomBytes(16).toString('hex');
   req.session.oauth = { state, next: safeNext(req.query.next) };
+  await new Promise((ok, fail) => req.session.save((e) => (e ? fail(e) : ok()))); // saved before leaving for Google
   const domain = process.env.GOOGLE_ALLOWED_DOMAIN || (await getSettings()).allowed_domain;
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: baseUrl(req) + '/admin/auth/google/callback',

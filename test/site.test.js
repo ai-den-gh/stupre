@@ -16,7 +16,7 @@ let server;
 
 before(async () => {
   execFileSync(process.execPath, ['scripts/seed.js'], { cwd: ROOT, env, stdio: 'ignore' });
-  server = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env, stdio: 'ignore' });
+  server = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env, stdio: process.env.TEST_SERVER_LOG ? 'inherit' : 'ignore' }); // TEST_SERVER_LOG=1 shows server errors
   for (let i = 0; i < 50; i++) {
     try { await fetch(B + '/'); return; } catch { await new Promise((r) => setTimeout(r, 100)); }
   }
@@ -24,7 +24,20 @@ before(async () => {
 });
 after(() => { server.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true }); });
 
-const db = () => new (require('node:sqlite').DatabaseSync)(path.join(DATA_DIR, 'paper.db'));
+// Direct database access for checks and setup. With TURSO_DATABASE_URL set, the whole suite runs
+// against that database server instead of a local file (each query runs in a child process).
+const REMOTE = /^(libsql|https?|wss?):/.test(process.env.TURSO_DATABASE_URL || '');
+const remoteQuery = (mode, sql, params) => JSON.parse(execFileSync(process.execPath, ['-e', `
+  const { createClient } = require('@libsql/client');
+  const [mode, sql, params] = JSON.parse(process.argv[1]);
+  const c = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+  c.execute({ sql, args: params }).then((r) => {
+    const rows = r.rows.map((row) => Object.fromEntries(r.columns.map((k, i) => [k, typeof row[i] === 'bigint' ? Number(row[i]) : row[i]])));
+    console.log(JSON.stringify(mode === 'all' ? rows : mode === 'get' ? (rows[0] ?? null) : { changes: r.rowsAffected, lastInsertRowid: r.lastInsertRowid === undefined ? undefined : Number(r.lastInsertRowid) }));
+  });`, JSON.stringify([mode, sql, params])], { cwd: ROOT, env, encoding: 'utf8' })) ?? undefined;
+const db = () => (REMOTE
+  ? { prepare: (sql) => ({ get: (...p) => remoteQuery('get', sql, p), all: (...p) => remoteQuery('all', sql, p), run: (...p) => remoteQuery('run', sql, p) }), close() {} }
+  : new (require('node:sqlite').DatabaseSync)(path.join(DATA_DIR, 'paper.db')));
 const q = (sql, ...p) => { const d = db(); try { return d.prepare(sql).get(...p); } finally { d.close(); } };
 
 // A signed-in browser: keeps its cookie and CSRF token.
@@ -40,9 +53,11 @@ async function as(email, password) {
   const page = await (await s.get('/admin/login')).text();
   s.token = /name="_csrf" value="([^"]+)/.exec(page)[1];
   if (email) {
-    await s.post('/admin/login/password', { email, password: s.password || 'PLSMS', next: '/admin' });
-    const dash = await (await s.get('/admin')).text();
-    s.token = /name="csrf" content="([^"]+)/.exec(dash)[1];
+    const login = await s.post('/admin/login/password', { email, password: s.password || 'PLSMS', next: '/admin' });
+    const r = await s.get('/admin');
+    const m = /name="csrf" content="([^"]+)/.exec(await r.text());
+    if (!m) throw new Error(`${email} couldn't sign in: login → ${login.status} ${where(login)}, dashboard → ${r.status} ${where(r)}`);
+    s.token = m[1];
   }
   return s;
 }
@@ -304,7 +319,7 @@ test('the WordPress export can be imported again without losing stories', async 
   const json = JSON.parse(await (await admin.get('/admin/export/content.json')).text());
   assert.ok(json.stories.length > 10 && json.people.length && json.pages.length);
   const other = path.join(DATA_DIR, 'roundtrip');
-  execFileSync(process.execPath, ['scripts/import.js', 'wordpress', file], { cwd: ROOT, env: { ...env, DATA_DIR: other }, stdio: 'ignore' });
+  execFileSync(process.execPath, ['scripts/import.js', 'wordpress', file], { cwd: ROOT, env: { ...env, DATA_DIR: other, TURSO_DATABASE_URL: '', DATABASE_URL: '' }, stdio: 'ignore' });
   const d2 = new (require('node:sqlite').DatabaseSync)(path.join(other, 'paper.db'));
   const back = d2.prepare("SELECT slug, title, published_at FROM stories ORDER BY slug").all(); d2.close();
   const orig = (() => { const d = db(); try { return d.prepare("SELECT slug, title, published_at FROM stories WHERE status = 'published' ORDER BY slug").all(); } finally { d.close(); } })();

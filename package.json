@@ -12,7 +12,8 @@
     "import": "node scripts/import.js",
     "restore": "node scripts/restore.js",
     "build:client": "esbuild client/blob-upload.js --bundle --minify --format=iife --target=es2020 --outfile=public/static/js/blob-upload.js",
-    "build:vendor": "esbuild client/sanitize-html.js --bundle --platform=node --format=cjs --target=node22 --outfile=vendor/sanitize-html.js --legal-comments=inline"
+    "build:vendor": "esbuild client/sanitize-html.js --bundle --platform=node --format=cjs --target=node22 --outfile=vendor/sanitize-html.js --legal-comments=inline",
+    "test:remote": "node --test --test-concurrency=1 test/site.test.js test/blob.test.js"
   },
   "repository": {
     "type": "git",

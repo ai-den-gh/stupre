@@ -18,6 +18,26 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  # The same tests against a Turso-style database server (as on Vercel), with Vercel's rule that
+  # ES modules can't be loaded with require().
+  turso:
+    runs-on: ubuntu-latest
+    services:
+      libsql:
+        image: ghcr.io/tursodatabase/libsql-server:latest
+        ports: ['8080:8080']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:remote
+        env:
+          TURSO_DATABASE_URL: http://127.0.0.1:8080
+          NODE_OPTIONS: --no-experimental-require-module
+
   docker:
     runs-on: ubuntu-latest
     steps:
