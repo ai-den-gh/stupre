@@ -29,7 +29,7 @@ Sign in at `/admin/login` with an account's email and the staff password, which 
 
 Two-factor authentication comes from the school's Google accounts, so turn it on there for editors and admins.
 
-**Built in:** scheduled stories publish themselves (checked every 30 seconds). A backup of the database and uploads runs every night after 3 a.m. and keeps 14 days (`npm run backup` runs one now). Uploaded photos are resized to 2000 px and compressed to WebP, with a thumbnail. Alt text is required for images.
+**Built in:** scheduled stories publish themselves (checked every 30 seconds). A backup of the database and uploads runs every night after 3 a.m. and keeps 14 days; unchanged photos are shared between backups, so they take little extra space. `npm run backup` runs one now, admins can download one from Users & site, and `npm run restore -- <backup>` restores one on the next restart (see DEPLOY.md). Uploaded photos are resized to 2000 px and compressed to WebP, with a thumbnail. Alt text is required for images.
 
 **Putting it online:** see [DEPLOY.md](DEPLOY.md) for hosting (Docker or Render), Google sign-in, email, backups, and importing an old archive with `npm run import`. Staff instructions are built into the admin under **How to publish**.
 

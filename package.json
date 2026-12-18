@@ -9,7 +9,8 @@
     "seed": "node scripts/seed.js",
     "backup": "node scripts/backup.js",
     "test": "node --test test/*.test.js",
-    "import": "node scripts/import.js"
+    "import": "node scripts/import.js",
+    "restore": "node scripts/restore.js"
   },
   "repository": {
     "type": "git",

@@ -99,9 +99,27 @@ Stories keep their original dates, bylines, sections, tags and web addresses (as
 
 ## Backups
 
-The site copies the database and all uploads every night after 3 a.m. and keeps the last 14 days, in `/data/backups/`. Those backups are on the same disk as the site, so also copy one somewhere else every month (for example, download it to a school drive). On Render, Shell lets you run `npm run backup` and download the newest folder.
+The site backs itself up every night after 3 a.m. and keeps the last 14 days in `/data/backups/`. Each backup holds the database (stories, accounts, settings, tips) and every uploaded file. Photos that haven't changed are shared between nightly backups, so 14 days of backups take about as much space as one copy of your photos plus what's new.
 
-**To restore**, stop the site, replace `/data/paper.db` and `/data/uploads/` with the copies from a backup folder, and start it again.
+Those backups sit on the same disk as the site, so they won't survive the disk itself failing. **Once a month, an admin should go to Users & site → Backups → Download a backup now** and keep the file somewhere else, such as a school drive. The file includes staff emails and tips, so store it privately.
+
+### Restoring
+
+Restoring takes two steps. The first only prepares the backup, so it's safe while the site is running. The second is a restart, which swaps the backup in. Nothing is deleted: the data it replaces is set aside in `/data/backups/before-restore-<time>/`.
+
+**From a nightly backup** (for example, after someone deleted the wrong thing yesterday):
+
+- Render: open your service's **Shell** and run `npm run restore -- /data/backups/2026-12-17` (use the date you want; `ls /data/backups` lists them). Then press **Manual Deploy → Restart service**.
+- Docker: `docker exec press npm run restore -- /data/backups/2026-12-17`, then `docker restart press`.
+
+**From a downloaded backup file** (for example, after losing the server):
+
+- Docker: `docker cp plsms-student-press-backup-2026-12-17.tar.gz press:/data/`, then `docker exec press npm run restore -- /data/plsms-student-press-backup-2026-12-17.tar.gz`, then `docker restart press`.
+- Render: the Shell can't receive uploads. Put the file on the new server through any download link you control, for example `curl -L -o /data/backup.tar.gz "<link>"`. Then run `npm run restore -- /data/backup.tar.gz` and restart. Or ask a developer to help.
+
+The restore command checks that the backup is complete and undamaged before changing anything. After the restart, the logs show a line starting `[restore]`. Sign in and check the newest stories are there. Once you're happy, you can delete the `before-restore-…` folder.
+
+Don't restore by copying `paper.db` over by hand. The database keeps recent changes in side files (`paper.db-wal`, `paper.db-shm`), and mixing those with a different database can lose data.
 
 ## Moving to another tool
 

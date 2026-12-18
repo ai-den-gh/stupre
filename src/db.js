@@ -5,6 +5,21 @@ const { DatabaseSync } = require('node:sqlite');
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+
+// A restore staged by `npm run restore` is swapped in here, before the database opens.
+// The current data is set aside in backups/before-restore-<time>, never deleted.
+const STAGED = path.join(DATA_DIR, 'restore');
+if (fs.existsSync(path.join(STAGED, 'paper.db')) && fs.existsSync(path.join(STAGED, 'READY'))) {
+  const aside = path.join(DATA_DIR, 'backups', 'before-restore-' + new Date().toISOString().replace(/[:.]/g, '-'));
+  fs.mkdirSync(aside, { recursive: true });
+  for (const f of ['paper.db', 'paper.db-wal', 'paper.db-shm', 'uploads']) {
+    if (fs.existsSync(path.join(DATA_DIR, f))) fs.renameSync(path.join(DATA_DIR, f), path.join(aside, f));
+  }
+  fs.renameSync(path.join(STAGED, 'paper.db'), path.join(DATA_DIR, 'paper.db'));
+  if (fs.existsSync(path.join(STAGED, 'uploads'))) fs.renameSync(path.join(STAGED, 'uploads'), UPLOAD_DIR);
+  fs.rmSync(STAGED, { recursive: true, force: true });
+  console.log(`[restore] Restored the backup. The data it replaced is in ${aside}`);
+}
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 const db = new DatabaseSync(path.join(DATA_DIR, 'paper.db'));

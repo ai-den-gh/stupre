@@ -272,6 +272,7 @@ router.get('/users', requireRole('admin'), (req, res) => {
     title: 'Users and settings', users, people: all('SELECT id, name, status FROM people ORDER BY name'), sections: all('SELECT id, name FROM sections ORDER BY nav_order'),
     subscribers: get('SELECT COUNT(*) AS n FROM newsletter').n,
     emails: all('SELECT * FROM emails ORDER BY id DESC LIMIT 15'),
+    backups: require('../../scripts/backup').listBackups(),
     saved: req.query.saved, error: req.query.error, googleOn: auth.googleConfigured(), defaultPassword: auth.passwordIsDefault(),
   });
 });
@@ -335,6 +336,16 @@ router.get('/export/wordpress.xml', requireRole('admin'), (req, res) => {
   const base = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
   res.type('application/xml').attachment(`${slugifyName()}-wordpress-${new Date().toISOString().slice(0, 10)}.xml`);
   res.send(require('../export').wordpressXml(base));
+});
+// Make a fresh backup (cheap: unchanged photos are shared with last night's) and download it.
+router.get('/backup/download', requireRole('admin'), (req, res) => {
+  const backup = require('../../scripts/backup');
+  let dest;
+  try { dest = backup.runBackup(); } catch (e) { console.error('backup failed', e); return res.redirect('/admin/users?error=' + encodeURIComponent('The backup failed: ' + e.message)); }
+  const name = `${slugifyName()}-backup-${require('node:path').basename(dest)}`;
+  res.attachment(name + '.tar.gz');
+  res.type('application/gzip');
+  require('../tar').tarGz(dest, name, res, (err) => { if (err) { console.error('backup download failed:', err.message); res.destroy(); } });
 });
 router.get('/export/content.json', requireRole('admin'), (req, res) => {
   const base = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
