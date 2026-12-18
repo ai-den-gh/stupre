@@ -82,6 +82,8 @@ Vercel doesn't keep files between requests, so on Vercel the site keeps its data
 4. **Redeploy** so the new settings take effect. The first visit sets up the empty database: sections, pages, and accounts for the `ADMIN_EMAILS`.
 5. Under **Settings → Domains**, add your domain and create the DNS record Vercel shows you.
 
+If the site shows **“This site isn’t connected to its database yet”**, it explains what's missing: usually the Turso database isn't connected to the project, or it was connected after the last deploy and needs a redeploy. If you gave the settings a prefix when connecting a store, that's fine: the site finds them anyway.
+
 Things that work differently on Vercel:
 
 - **Scheduled stories** go live as soon as anyone visits the site after the scheduled time. A daily check in `vercel.json` catches stories nobody has visited for. On a paid plan you can make that check more frequent, for example every 10 minutes (`*/10 * * * *`).

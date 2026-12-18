@@ -9,6 +9,7 @@ const BLOB = !!process.env.BLOB_READ_WRITE_TOKEN;
 
 // Save a Buffer under `name`. Returns what to store in the database.
 async function put(name, data, contentType) {
+  if (!BLOB && process.env.VERCEL) throw new Error('Uploads on Vercel need a Blob store. In the Vercel project, open Storage, create a Blob store, connect it to this project, and redeploy.');
   if (BLOB) {
     const { put: blobPut } = require('@vercel/blob');
     const r = await blobPut('uploads/' + name, data, { access: 'public', contentType, addRandomSuffix: false, allowOverwrite: true });

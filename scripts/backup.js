@@ -66,10 +66,16 @@ async function runBackup() {
     runBackup.last = { copied: 0, linked: 0 };
     return named;
   }
-  const dest = path.join(BACKUP_DIR, day);
+  // A second backup on the same day gets its own folder (2026-12-18-153000) instead of replacing
+  // the first, which may hold something deleted since.
+  let name = day;
+  for (let i = 1; fs.existsSync(path.join(BACKUP_DIR, name)); i++) {
+    name = day + '-' + new Date().toISOString().slice(11, 19).replace(/:/g, '') + (i > 1 ? String(i) : '');
+  }
+  const dest = path.join(BACKUP_DIR, name);
   fs.rmSync(dest, { recursive: true, force: true });
+  const prev = listBackups()[0];
   fs.mkdirSync(dest, { recursive: true });
-  const prev = listBackups().filter((d) => d !== day)[0];
   await client.execute(`VACUUM INTO '${path.join(dest, 'paper.db').replace(/'/g, "''")}'`);
   const stats = { copied: 0, linked: 0 };
   if (fs.existsSync(UPLOAD_DIR)) copyDir(UPLOAD_DIR, path.join(dest, 'uploads'), prev && path.join(BACKUP_DIR, prev, 'uploads'), stats);
@@ -79,10 +85,10 @@ async function runBackup() {
   return dest;
 }
 
-// Backup folder names (YYYY-MM-DD), newest first.
+// Backup folder names (YYYY-MM-DD, or YYYY-MM-DD-HHMMSS for extra ones that day), newest first.
 function listBackups() {
   if (!fs.existsSync(BACKUP_DIR)) return [];
-  return fs.readdirSync(BACKUP_DIR).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && fs.existsSync(path.join(BACKUP_DIR, d, 'paper.db'))).sort().reverse();
+  return fs.readdirSync(BACKUP_DIR).filter((d) => /^\d{4}-\d{2}-\d{2}(-\d{6,9})?$/.test(d) && fs.existsSync(path.join(BACKUP_DIR, d, 'paper.db'))).sort().reverse();
 }
 
 // Nightly, for a local database only (on Vercel there's no disk to keep backups on).

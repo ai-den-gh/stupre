@@ -5,13 +5,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { createClient } = require('@libsql/client');
+const { ON_VERCEL } = require('./env');
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
 const DB_URL = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || 'file:' + path.join(DATA_DIR, 'paper.db');
 const LOCAL = DB_URL.startsWith('file:');
+// On Vercel the disk can't be written, so without a Turso database the site can't run. Rather than
+// crash, it opens an empty in-memory database and shows a setup page (see server.js).
+const NEEDS_SETUP = ON_VERCEL && LOCAL;
 
-if (LOCAL) {
+if (LOCAL && !NEEDS_SETUP) {
   // A restore staged by `npm run restore` is swapped in here, before the database opens.
   // The current data is set aside in backups/before-restore-<time>, never deleted.
   const STAGED = path.join(DATA_DIR, 'restore');
@@ -29,7 +33,7 @@ if (LOCAL) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
 
-const client = createClient({ url: DB_URL, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
+const client = createClient({ url: NEEDS_SETUP ? ':memory:' : DB_URL, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
@@ -244,4 +248,4 @@ async function uniqueSlug(table, base, exceptId) {
   return slug;
 }
 
-module.exports = { client, LOCAL, DB_URL, DATA_DIR, UPLOAD_DIR, ready, get, all, run, tx, now, getSettings, cachedSettings, setSetting, slugify, uniqueSlug, DEFAULT_SETTINGS };
+module.exports = { client, LOCAL, NEEDS_SETUP, DB_URL, DATA_DIR, UPLOAD_DIR, ready, get, all, run, tx, now, getSettings, cachedSettings, setSetting, slugify, uniqueSlug, DEFAULT_SETTINGS };

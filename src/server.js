@@ -10,7 +10,7 @@ const stories = require('./stories');
 const perms = require('./permissions');
 const storage = require('./storage');
 
-const ON_VERCEL = !!process.env.VERCEL;
+const { ON_VERCEL } = require('./env');
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
@@ -40,6 +40,30 @@ app.use((req, res, next) => {
   ].join('; '));
   next();
 });
+// On Vercel, a missing or unreachable database gets a page that says what to fix, instead of a crash.
+function setupPage(res, problem) {
+  res.status(503).set('Cache-Control', 'no-store').send(`<!DOCTYPE html><meta charset="utf-8"><title>Site setup needed</title>
+<body style="font:16px/1.5 system-ui;max-width:640px;margin:60px auto;padding:0 20px;color:#141414">
+<h1 style="font-size:24px">This site isn’t connected to its database yet</h1>
+<p>${problem}</p>
+<h2 style="font-size:18px">How to fix it</h2>
+<ol>
+<li>In the Vercel project, open <strong>Storage</strong>.</li>
+<li>Create a <strong>Turso</strong> database (or pick the one you made) and <strong>connect</strong> it to this project. Make sure Production is ticked.</li>
+<li>Also create a <strong>Blob</strong> store and connect it, for photos and PDFs.</li>
+<li>Open <strong>Deployments</strong>, and on the newest one choose <strong>⋯ → Redeploy</strong>. Settings only take effect after a redeploy.</li>
+</ol>
+<p style="color:#6b6b6b">Step-by-step instructions are in DEPLOY.md, under “Option C: Vercel”. Details of the error are in the project’s Logs.</p>
+</body>`);
+}
+// Error text that's safe to show: no database addresses or tokens.
+const safeError = (e) => String((e && (e.code ? e.code + ': ' : '') + (e.message || '')) || e).replace(/(libsql|https?|wss?):\/\/\S+/g, '[address]').replace(/eyJ[\w.-]+/g, '[token]').slice(0, 300);
+
+if (db.NEEDS_SETUP) {
+  app.use((req, res, next) => (req.path.startsWith('/static/') ? next() : setupPage(res,
+    'The site found no Turso database settings (<code>DATABASE_URL</code> or <code>TURSO_DATABASE_URL</code>, or one ending in <code>_DATABASE_URL</code>). On Vercel, the site keeps everything in a Turso database, because Vercel doesn’t keep files.')));
+}
+
 // Health check for hosting platforms (before sessions, so it stays cheap).
 app.get('/healthz', async (req, res) => {
   try { await db.get('SELECT 1 AS ok'); res.json({ ok: true }); }
@@ -50,7 +74,11 @@ app.get('/healthz', async (req, res) => {
 let setup = null;
 app.use(async (req, res, next) => {
   try { await (setup = setup || require('./bootstrap')().catch((e) => { setup = null; throw e; })); next(); }
-  catch (e) { next(e); }
+  catch (e) {
+    if (!ON_VERCEL) return next(e);
+    console.error('[setup] Could not set up the database:', e);
+    setupPage(res, `The site has database settings, but couldn’t use the database. The error was: <code>${util.esc(safeError(e))}</code>. A 401 or “unauthorized” error usually means the auth token is missing or wrong; reconnecting the database in Vercel’s Storage screen and redeploying creates fresh settings.`);
+  }
 });
 
 // Scheduled stories: on Vercel nothing runs in the background, so check on requests
