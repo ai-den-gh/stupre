@@ -11,17 +11,18 @@ npm run dev    # http://localhost:3000, reloads when files change
 npm test       # checks the publishing rules against a throwaway database
 ```
 
-In development, `/admin/login` lets you sign in as any account, with no password. Seeded accounts: Maya (editor-in-chief), Daniel, Priya and Leo (section editors for News, Opinion and Sports), Ava, Sam and Nora (contributors), and the adviser and web editor (admins). To start over, stop the server and delete `data/`.
+Sign in at `/admin/login` with an account's email and the staff password, which starts as **PLSMS**. An admin can change it under Users & site. Seeded accounts (`name@example.edu`): Maya (editor-in-chief), Daniel, Priya and Leo (section editors for News, Opinion and Sports), Ava, Sam and Nora (contributors), and the adviser and web editor (admins). To start over, stop the server and delete `data/`.
 
 **Production settings** (environment variables):
 
 | Variable | What it does |
 | --- | --- |
-| `NODE_ENV=production` | Turns off the development sign-in and requires HTTPS cookies |
+| `NODE_ENV=production` | Requires HTTPS cookies and hides the demo account list on the sign-in page |
 | `BASE_URL` | The site's public address, e.g. `https://press.example.org` |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | School Google sign-in. Create an OAuth client in Google Cloud Console with redirect URI `BASE_URL/admin/auth/google/callback` |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional school Google sign-in, alongside or instead of the password. Create an OAuth client in Google Cloud Console with redirect URI `BASE_URL/admin/auth/google/callback` |
 | `GOOGLE_ALLOWED_DOMAIN` | Only accept accounts from this domain (can also be set under Users & site) |
 | `ADMIN_EMAILS` | Comma-separated emails that get an admin account the first time they sign in |
+| `ADMIN_PASSWORD` | Starting staff password on a brand-new site (default `PLSMS`). After that, change it under Users & site |
 | `SESSION_SECRET` | Optional; one is generated and saved if left out |
 | `SMTP_URL`, `MAIL_FROM` | Send notification emails. Without these, emails are saved and listed under Users & site |
 | `DATA_DIR`, `BACKUP_DIR`, `PORT` | Where the database and uploads live (default `data/`), where backups go, and the port |

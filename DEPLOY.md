@@ -3,13 +3,15 @@
 This guide is for the faculty adviser or the student web editor. It takes about an hour, and you don't need to write any code. You'll need:
 
 - Admin access to this GitHub repository
-- Someone who can create a Google Cloud project with a school Google account. In many schools, that means the IT department.
+- Optional: someone who can create a Google Cloud project with a school Google account, for Google sign-in. In many schools, that means the IT department.
 - A web address (domain), such as `press.yourschool.org`. Ask your school's IT department for a subdomain, or buy one.
 - Around $7 to $25 a month for hosting. Prices change, so check before you sign up.
 
-## 1. Set up Google sign-in
+## 1. Set up Google sign-in (recommended)
 
-Staff sign in with their school Google accounts, so nobody shares passwords. Two-factor authentication comes from those accounts, so make sure it's turned on for editors and admins.
+Out of the box, staff sign in with their school email and one shared staff password, which starts as `PLSMS`. That works, but anyone who learns the password can sign in as any account. Google sign-in is safer: each person uses their own school account, with that account's two-factor authentication. Once it works, you can turn the shared password off under **Users & site**.
+
+You can skip this step and come back to it later.
 
 1. Go to [console.cloud.google.com](https://console.cloud.google.com) and sign in with a school account.
 2. Create a project named "Student Press website".
@@ -41,9 +43,10 @@ You need an SMTP address in this form: `smtps://USERNAME:PASSWORD@SMTP-SERVER:46
    | Setting | Value |
    | --- | --- |
    | `BASE_URL` | `https://YOUR-DOMAIN` |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 1 |
+   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From step 1, or leave blank |
    | `GOOGLE_ALLOWED_DOMAIN` | Your school's email domain, e.g. `yourschool.org` |
    | `ADMIN_EMAILS` | The adviser's and web editor's school emails, separated by commas |
+   | `ADMIN_PASSWORD` | The starting staff password. Change it after the first sign-in |
    | `SMTP_URL`, `MAIL_FROM` | From step 2, e.g. `MAIL_FROM=PLSMS Student Press <press@yourschool.org>` |
 
 4. Click **Apply**. The first build takes a few minutes.
@@ -69,14 +72,15 @@ Put a web server that handles HTTPS in front of it, such as Caddy (`press.yoursc
 
 ## 4. First sign-in
 
-1. Go to `https://YOUR-DOMAIN/admin` and sign in with an email from `ADMIN_EMAILS`. You become an admin.
-2. Under **Users & site**:
+1. Go to `https://YOUR-DOMAIN/admin` and sign in with an email from `ADMIN_EMAILS` and the password `PLSMS` (or your `ADMIN_PASSWORD`). You become an admin.
+2. **Right away**, set a new, longer staff password under **Users & site → Staff password**, and share it only with staff.
+3. Under **Users & site**:
    - Set the site name, the "Student-run since" year, the accent color and the logo.
    - Add each staff member's school email and role. Tick the sections each section editor runs.
    - Leave **Admins can publish** off unless the paper decides otherwise.
-3. Under **Sections**, rename, add or remove sections to match the paper.
-4. Under **Pages**, edit About, Contact and the Corrections policy.
-5. Have editors read **How to publish** in the admin sidebar.
+4. Under **Sections**, rename, add or remove sections to match the paper.
+5. Under **Pages**, edit About, Contact and the Corrections policy.
+6. Have editors read **How to publish** in the admin sidebar.
 
 ## 5. Bring over old stories (if any)
 
@@ -105,6 +109,7 @@ Before the web editor graduates:
 
 - [ ] Give the next web editor admin under **Users & site**, and access to the hosting account and the Google Cloud project.
 - [ ] Set graduating staff to **Alumni** under **Staff**. Their bylines stay up, but they can't sign in.
+- [ ] Change the staff password, since graduating staff know it.
 - [ ] Download a backup to a school drive.
 - [ ] Make sure the adviser can sign in to the hosting account and pay the bill.
 

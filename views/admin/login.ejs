@@ -3,24 +3,33 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Newsreader:opsz,wght@6..72,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/admin.css"><style>:root{--accent:<%= settings.accent_color %>}</style></head>
 <body class="login-page">
-<div class="login-card">
+<main class="login-card">
   <h1><%= settings.site_name %></h1>
   <p class="muted">Staff sign-in</p>
-  <% if (error) { %><p class="flash error"><%= { nouser: 'That account doesn’t have access. Ask the faculty adviser or web editor to add you.', domain: 'Use your school Google account.', state: 'Sign-in expired. Try again.', google: 'Google sign-in failed. Try again.' }[error] || 'Sign-in failed.' %></p><% } %>
+  <% if (error) { %><p class="flash error" role="alert"><%= {
+    password: 'That password isn’t right.',
+    nouser: 'That email doesn’t have an account. Ask the adviser or web editor to add you.',
+    locked: 'Too many wrong tries. Wait 15 minutes and try again.',
+    domain: 'Use your school Google account.', state: 'Sign-in expired. Try again.', google: 'Google sign-in failed. Try again.'
+  }[error] || 'Sign-in failed.' %></p><% } %>
+  <% if (password) { %>
+  <form method="post" action="/admin/login/password" class="login-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
+    <label class="field"><span>School email</span><input type="email" name="email" value="<%= email %>" autocomplete="username" required <%= email ? '' : 'autofocus' %>></label>
+    <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" required <%= email ? 'autofocus' : '' %>></label>
+    <button class="btn btn-primary btn-block">Sign in</button>
+  </form>
+  <% } %>
   <% if (google) { %>
-  <a class="btn btn-primary btn-block" href="/admin/login/google?next=<%= encodeURIComponent(next) %>">Sign in with school Google account</a>
+  <% if (password) { %><p class="login-or">or</p><% } %>
+  <a class="btn btn-block" href="/admin/login/google?next=<%= encodeURIComponent(next) %>">Sign in with school Google account</a>
   <% } %>
-  <% if (dev) { %>
-  <div class="dev-login">
-    <p><strong>Development sign-in.</strong> Google sign-in isn’t set up (see README), so you can pick any account. This is turned off in production.</p>
-    <form method="post" action="/admin/login/dev">
-      <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
-      <select name="user_id" aria-label="Account to sign in as"><% users.forEach(function (u) { %><option value="<%= u.id %>"><%= u.name || u.email %> (<%= ROLE_LABELS[u.role] %>)</option><% }) %></select>
-      <button class="btn btn-primary">Sign in</button>
-    </form>
-  </div>
+  <% if (!google && !password) { %><p class="flash error">Sign-in isn’t set up. See DEPLOY.md.</p><% } %>
+  <% if (hints.length) { %>
+  <details class="dev-login"><summary>Demo accounts (development only)</summary>
+    <ul><% hints.forEach(function (h) { %><li><code><%= h.email %></code> <span class="muted"><%= ROLE_LABELS[h.role] %></span></li><% }) %></ul>
+  </details>
   <% } %>
-  <% if (!google && !dev) { %><p class="flash error">Sign-in isn’t configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.</p><% } %>
   <p><a href="/">← Back to the site</a></p>
-</div>
+</main>
 </body></html>

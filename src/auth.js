@@ -35,7 +35,38 @@ function sessionMiddleware() {
 }
 
 const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
-const devLoginEnabled = () => !googleConfigured() && process.env.NODE_ENV !== 'production';
+
+// ---------- Shared staff password ----------
+// Stored as a salted scrypt hash in settings, never as plain text. Default: PLSMS (or ADMIN_PASSWORD).
+const DEFAULT_PASSWORD = 'PLSMS';
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  return salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
+}
+function checkPassword(pw) {
+  const r = get("SELECT value FROM settings WHERE key = 'password_hash'");
+  if (!r || !r.value) return false;
+  const [salt, hash] = r.value.split(':');
+  const test = crypto.scryptSync(String(pw || ''), salt, 32);
+  return crypto.timingSafeEqual(test, Buffer.from(hash, 'hex'));
+}
+function setPassword(pw) {
+  run("INSERT INTO settings (key, value) VALUES ('password_hash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", hashPassword(pw));
+}
+if (!get("SELECT value FROM settings WHERE key = 'password_hash'")) setPassword(process.env.ADMIN_PASSWORD || DEFAULT_PASSWORD);
+const passwordLoginEnabled = () => getSettings().password_login !== '0';
+const passwordIsDefault = () => checkPassword(DEFAULT_PASSWORD);
+
+// Lock out an address after 10 wrong passwords in 15 minutes.
+const attempts = new Map();
+function tooManyAttempts(ip) {
+  const t = Date.now();
+  const list = (attempts.get(ip) || []).filter((x) => t - x < 15 * 60000);
+  attempts.set(ip, list);
+  return list.length >= 10;
+}
+function recordFailure(ip) { (attempts.get(ip) || attempts.set(ip, []).get(ip)).push(Date.now()); }
+setInterval(() => { const t = Date.now(); for (const [k, v] of attempts) if (v.every((x) => t - x > 15 * 60000)) attempts.delete(k); }, 15 * 60000).unref();
 
 // Load the signed-in user on every request. Users whose staff profile is set to alumni lose access.
 function loadUser(req, res, next) {
@@ -96,14 +127,20 @@ const router = express.Router();
 
 router.get('/login', (req, res) => {
   if (req.user) return res.redirect('/admin');
-  const users = devLoginEnabled() ? all(`SELECT u.id, u.email, u.role, COALESCE(p.name, u.name) AS name FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.active = 1 AND (p.status IS NULL OR p.status != 'alumni') ORDER BY u.role DESC, name`) : [];
-  res.render('admin/login', { title: 'Sign in', google: googleConfigured(), dev: devLoginEnabled(), users, next: req.query.next || '/admin', error: req.query.error });
+  // In development, list the demo accounts' emails as a reminder (they still need the password).
+  const hints = process.env.NODE_ENV !== 'production' ? all(`SELECT u.email, u.role FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.active = 1 AND (p.status IS NULL OR p.status != 'alumni') ORDER BY u.role DESC, u.email`) : [];
+  res.render('admin/login', { title: 'Sign in', google: googleConfigured(), password: passwordLoginEnabled(), hints, next: req.query.next || '/admin', error: req.query.error, email: req.query.email || '' });
 });
 
-router.post('/login/dev', async (req, res) => {
-  if (!devLoginEnabled()) return res.status(404).send('Not found');
-  const u = get('SELECT * FROM users WHERE id = ? AND active = 1', req.body.user_id);
-  if (!u) return res.redirect('/admin/login?error=nouser');
+router.post('/login/password', async (req, res) => {
+  if (!passwordLoginEnabled()) return res.status(404).send('Not found');
+  const email = String(req.body.email || '').trim();
+  const back = (err) => res.redirect(`/admin/login?error=${err}&email=${encodeURIComponent(email)}&next=${encodeURIComponent(safeNext(req.body.next))}`);
+  if (tooManyAttempts(req.ip)) return back('locked');
+  if (!checkPassword(req.body.password)) { recordFailure(req.ip); return back('password'); }
+  const found = email && findOrBootstrap(email, '');
+  const u = found && get(`SELECT u.* FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.id = ? AND u.active = 1 AND (p.status IS NULL OR p.status != 'alumni')`, found.id);
+  if (!u) { recordFailure(req.ip); return back('nouser'); }
   await signIn(req, u);
   res.redirect(safeNext(req.body.next));
 });
@@ -156,4 +193,4 @@ router.get('/auth/google/callback', async (req, res) => {
 
 router.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/')));
 
-module.exports = { sessionMiddleware, loadUser, csrf, requireUser, requireRole, router, googleConfigured };
+module.exports = { sessionMiddleware, loadUser, csrf, requireUser, requireRole, router, googleConfigured, setPassword, checkPassword, passwordIsDefault, passwordLoginEnabled };

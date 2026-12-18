@@ -28,8 +28,8 @@ const db = () => new (require('node:sqlite').DatabaseSync)(path.join(DATA_DIR, '
 const q = (sql, ...p) => { const d = db(); try { return d.prepare(sql).get(...p); } finally { d.close(); } };
 
 // A signed-in browser: keeps its cookie and CSRF token.
-async function as(email) {
-  const s = { cookie: '', token: '' };
+async function as(email, password) {
+  const s = { cookie: '', token: '', password };
   const keep = (r) => { const c = r.headers.get('set-cookie'); if (c) s.cookie = c.split(';')[0]; return r; };
   s.get = (url) => fetch(B + url, { headers: { cookie: s.cookie }, redirect: 'manual' }).then(keep);
   s.post = (url, data) => fetch(B + url, {
@@ -40,8 +40,7 @@ async function as(email) {
   const page = await (await s.get('/admin/login')).text();
   s.token = /name="_csrf" value="([^"]+)/.exec(page)[1];
   if (email) {
-    const id = q('SELECT id FROM users WHERE email = ?', email).id;
-    await s.post('/admin/login/dev', { user_id: id, next: '/admin' });
+    await s.post('/admin/login/password', { email, password: s.password || 'PLSMS', next: '/admin' });
     const dash = await (await s.get('/admin')).text();
     s.token = /name="csrf" content="([^"]+)/.exec(dash)[1];
   }
@@ -141,4 +140,42 @@ test('tip form saves messages and limits floods', async () => {
   for (let i = 0; i < 5; i++) assert.strictEqual((await v.post('/contact', { message: 'tip ' + i, type: 'tip' })).status, 200);
   assert.strictEqual((await v.post('/contact', { message: 'one too many' })).status, 429);
   assert.ok(q("SELECT COUNT(*) AS n FROM tips WHERE message LIKE 'tip %'").n >= 5);
+});
+
+test('staff sign in with their email and the shared password', async () => {
+  const v = await as(null);
+  let r = await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'wrong' });
+  assert.match(where(r), /error=password/);
+  r = await v.post('/admin/login/password', { email: 'nobody@example.edu', password: 'PLSMS' });
+  assert.match(where(r), /error=nouser/, 'unknown email is refused even with the right password');
+  r = await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'PLSMS' });
+  assert.strictEqual(where(r), '/admin');
+  assert.strictEqual((await v.get('/admin')).status, 200);
+  assert.ok(!(await (await fetch(B + '/admin/login')).text()).includes('user_id'), 'no account picker that skips the password');
+  const stored = q("SELECT value FROM settings WHERE key = 'password_hash'").value;
+  assert.ok(!stored.includes('PLSMS'), 'password is stored hashed');
+});
+
+test('an admin can change the password', async () => {
+  const admin = await as('adviser@example.edu');
+  const post = (data) => fetch(`${B}/admin/settings?_csrf=${admin.token}`, { method: 'POST', redirect: 'manual', headers: { cookie: admin.cookie }, body: Object.entries(data).reduce((f, [k, v]) => (f.append(k, v), f), new FormData()) });
+  assert.match((await post({ new_password: 'abc', confirm_password: 'abc' })).headers.get('location'), /error=/, 'too short');
+  assert.match((await post({ new_password: 'longer-secret', confirm_password: 'different' })).headers.get('location'), /error=/, 'must match');
+  assert.match((await post({ new_password: 'longer-secret', confirm_password: 'longer-secret' })).headers.get('location'), /saved=settings/);
+  const old = await as(null);
+  assert.match(where(await old.post('/admin/login/password', { email: 'maya@example.edu', password: 'PLSMS' })), /error=password/);
+  const fresh = await as('maya@example.edu', 'longer-secret');
+  assert.strictEqual((await fresh.get('/admin')).status, 200);
+  // Contributors can't change it.
+  const ava = await as('ava@example.edu', 'longer-secret');
+  const r = await fetch(`${B}/admin/settings?_csrf=${ava.token}`, { method: 'POST', redirect: 'manual', headers: { cookie: ava.cookie }, body: new FormData() });
+  assert.strictEqual(r.status, 403);
+  await post({ new_password: 'PLSMS', confirm_password: 'PLSMS' }); // put it back for other tests
+});
+
+test('ten wrong passwords lock the address out for a while', async () => {
+  const v = await as(null);
+  for (let i = 0; i < 10; i++) await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'nope' + i });
+  const r = await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'PLSMS' });
+  assert.match(where(r), /error=locked/, 'even the right password is refused while locked');
 });

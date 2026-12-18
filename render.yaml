@@ -14,13 +14,15 @@ services:
       - key: BASE_URL
         sync: false          # e.g. https://press.yourschool.org
       - key: GOOGLE_CLIENT_ID
-        sync: false
+        sync: false          # optional: leave blank to use only the staff password
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       - key: GOOGLE_ALLOWED_DOMAIN
         sync: false          # e.g. yourschool.org
       - key: ADMIN_EMAILS
         sync: false          # the adviser's and web editor's school emails
+      - key: ADMIN_PASSWORD
+        sync: false          # starting staff password; change it after the first sign-in
       - key: SMTP_URL
         sync: false          # e.g. smtps://user:password@smtp.example.com:465
       - key: MAIL_FROM

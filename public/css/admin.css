@@ -242,3 +242,8 @@ details[open] > summary { margin-bottom: 12px; }
 /* Links inside sentences need more than color to stand out. */
 .admin-main p a, .admin-main li a:not(.btn), .flash a { text-decoration: underline; text-underline-offset: 2px; }
 .story-lines li > a:first-child { text-decoration: none; }
+.login-form .field input { width: 100%; }
+.login-or { text-align: center; color: var(--muted); margin: 10px 0; }
+.dev-login ul { margin: 8px 0 0; padding-left: 18px; }
+.password-box { border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; }
+.password-box legend { font-weight: 700; padding: 0 4px; }

@@ -71,7 +71,7 @@
 <section id="staff" class="<%= atLeast(user, 'eic') ? '' : 'not-mine' %>">
 <h2>6. Staff changes <% if (atLeast(user, 'eic')) { %><span class="you">you</span><% } %></h2>
 <ul>
-  <li><strong>New staff member</strong>: an admin adds their school email under <strong>Users &amp; site</strong>, picks their role, and (for section editors) ticks their sections. They sign in with their school Google account.</li>
+  <li><strong>New staff member</strong>: an admin adds their school email under <strong>Users &amp; site</strong>, picks their role, and (for section editors) ticks their sections. They sign in with their school email and the staff password.</li>
   <li><strong>Profile, photo and title</strong>: the editor-in-chief edits them under <strong>Staff</strong>.</li>
   <li><strong>Graduation</strong>: set their staff profile to <strong>Alumni</strong>. They can no longer sign in, but their bylines and author page stay up.</li>
 </ul>
@@ -82,7 +82,7 @@
 <ul>
   <li><strong>“Form expired”</strong>: reload the page and try again. Your story was autosaved.</li>
   <li><strong>Can’t edit a story</strong>: it’s probably in review. Ask your editor to request changes.</li>
-  <li><strong>Can’t sign in</strong>: use your school Google account. If it still fails, ask the adviser or web editor to add you.</li>
+  <li><strong>Can’t sign in</strong>: use your school email and the staff password (ask your editor for it). If it still fails, ask the adviser or web editor to add you. After 10 wrong tries you have to wait 15 minutes.</li>
   <li><strong>Anything else</strong>: tell the web editor what you clicked and what you saw.</li>
 </ul>
 </section>

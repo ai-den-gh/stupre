@@ -3,7 +3,7 @@
 <% if (saved) { %><p class="flash ok">Saved.</p><% } %>
 <% if (error) { %><p class="flash error"><%= error %></p><% } %>
 <h2>Accounts</h2>
-<p class="muted small">People sign in with their school Google account<%= googleOn ? '' : ' (Google sign-in isn’t set up yet; see README)' %>. Only emails listed here can sign in. Section editors can publish only in the sections ticked for them.</p>
+<p class="muted small">People sign in with their school email and the staff password<%= googleOn ? ', or their school Google account' : '' %>. Only emails listed here can sign in. Section editors can publish only in the sections ticked for them.</p>
 <table class="table users-table">
   <thead><tr><th>Email</th><th>Role</th><th>Staff profile</th><th>Sections they edit</th><th>Active</th><th>Last sign-in</th><th></th></tr></thead>
   <tbody>
@@ -44,6 +44,16 @@
   <label class="field span-all"><span>Footer text</span><input name="footer_text" value="<%= settings.footer_text %>"></label>
   <label class="field"><span>Social links <small class="muted">(one per line: Label | https://…)</small></span><textarea name="social_links" rows="4"><%= socialLinks.map(function (l) { return l.label + ' | ' + l.url; }).join('\n') %></textarea></label>
   <label class="field"><span>Extra menu links <small class="muted">(after the sections: Label | /path)</small></span><textarea name="nav_extra" rows="4"><%= navExtra.map(function (l) { return l.label + ' | ' + l.url; }).join('\n') %></textarea></label>
+  <fieldset class="span-all password-box">
+    <legend>Staff password</legend>
+    <% if (defaultPassword) { %><p class="flash warn">The password is still the starting one. Change it to something longer before the site is public. Anyone who knows it can sign in as any account.</p><% } %>
+    <p class="small muted">Everyone signs in with their own school email and this shared password. Leave these blank to keep the current password.</p>
+    <div class="form-grid">
+      <label class="field"><span>New password</span><input type="password" name="new_password" autocomplete="new-password" minlength="5"></label>
+      <label class="field"><span>New password again</span><input type="password" name="confirm_password" autocomplete="new-password"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="password_login" value="1" <%= settings.password_login !== '0' ? 'checked' : '' %> <%= googleOn ? '' : 'disabled' %>> Allow password sign-in <span class="small muted"><%= googleOn ? '(untick to allow only school Google accounts)' : '(stays on until Google sign-in is set up)' %></span></label>
+  </fieldset>
   <label class="check span-all"><input type="checkbox" name="admin_can_publish" value="1" <%= settings.admin_can_publish === '1' ? 'checked' : '' %>> Admins (adviser, web editor) can publish stories. Leave this off to keep editorial control with students.</label>
   <div><button class="btn btn-primary">Save settings</button></div>
 </form>

@@ -5,7 +5,8 @@ const { get, all, run, tx, now, uniqueSlug, getSettings, setSetting, UPLOAD_DIR 
 const S = require('../stories');
 const P = require('../permissions');
 const U = require('../util');
-const { requireUser, requireRole } = require('../auth');
+const auth = require('../auth');
+const { requireUser, requireRole } = auth;
 const { upload, saveUpload, deleteMediaFiles } = require('../media');
 const storiesRouter = require('./admin-stories');
 
@@ -254,7 +255,7 @@ router.get('/users', requireRole('admin'), (req, res) => {
     title: 'Users and settings', users, people: all('SELECT id, name, status FROM people ORDER BY name'), sections: all('SELECT id, name FROM sections ORDER BY nav_order'),
     subscribers: get('SELECT COUNT(*) AS n FROM newsletter').n,
     emails: all('SELECT * FROM emails ORDER BY id DESC LIMIT 15'),
-    saved: req.query.saved, error: req.query.error, googleOn: require('../auth').googleConfigured(),
+    saved: req.query.saved, error: req.query.error, googleOn: auth.googleConfigured(), defaultPassword: auth.passwordIsDefault(),
   });
 });
 router.post('/users', requireRole('admin'), (req, res) => {
@@ -288,6 +289,13 @@ router.post('/settings', requireRole('admin'), upload.single('logo'), async (req
   for (const k of ['site_name', 'tagline', 'founded_year', 'footer_text', 'timezone', 'allowed_domain']) if (b[k] !== undefined) setSetting(k, String(b[k]).trim());
   for (const k of ['accent_color', 'opinion_color']) if (/^#[0-9a-f]{6}$/i.test(b[k] || '')) setSetting(k, b[k]);
   setSetting('admin_can_publish', b.admin_can_publish ? '1' : '0');
+  // Password sign-in can only be turned off when Google sign-in works, so nobody gets locked out.
+  setSetting('password_login', b.password_login || !auth.googleConfigured() ? '1' : '0');
+  if (b.new_password || b.confirm_password) {
+    if (String(b.new_password).length < 5) return res.redirect('/admin/users?error=' + encodeURIComponent('The new password must be at least 5 characters.'));
+    if (b.new_password !== b.confirm_password) return res.redirect('/admin/users?error=' + encodeURIComponent('The two new passwords don’t match.'));
+    auth.setPassword(b.new_password);
+  }
   try { Intl.DateTimeFormat('en-US', { timeZone: getSettings().timezone }); } catch { setSetting('timezone', 'America/New_York'); }
   setSetting('social_links', JSON.stringify(parseLinks(b.social_links)));
   setSetting('nav_extra', JSON.stringify(parseLinks(b.nav_extra)));

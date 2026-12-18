@@ -73,7 +73,7 @@ setInterval(() => { try { backup.runIfDue(); } catch (e) { console.error('backup
 // Warn about production settings that are easy to forget.
 if (process.env.NODE_ENV === 'production') {
   const missing = [];
-  if (!auth.googleConfigured()) missing.push('GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET (nobody can sign in)');
+  if (auth.passwordLoginEnabled() && auth.passwordIsDefault()) console.warn('[config] The staff password is still the default. Change it under Users & site, or set ADMIN_PASSWORD on a new site.');
   if (!process.env.BASE_URL) missing.push('BASE_URL (share links and emails need it)');
   if (!process.env.SMTP_URL) missing.push('SMTP_URL (notification emails are saved but not sent)');
   for (const m of missing) console.warn('[config] Missing ' + m);
