@@ -1,13 +1,16 @@
+// The web app. Run directly (`npm start`) it listens on PORT and runs background jobs.
+// On Vercel, the same app is exported and Vercel calls it per request (see vercel.json).
 const path = require('node:path');
 const express = require('express');
-const { UPLOAD_DIR, getSettings, all } = require('./db');
-require('./bootstrap')();
+const db = require('./db');
+const { UPLOAD_DIR, getSettings, all } = db;
 const auth = require('./auth');
 const util = require('./util');
 const stories = require('./stories');
 const perms = require('./permissions');
-const backup = require('../scripts/backup');
+const storage = require('./storage');
 
+const ON_VERCEL = !!process.env.VERCEL;
 const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
@@ -19,15 +22,17 @@ app.use((req, res, next) => {
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.set('X-Frame-Options', 'SAMEORIGIN');
   // Only scripts the site ships (plus the Instagram and X embed scripts) can run.
+  // Uploads may live in Vercel Blob, and the admin uploads big files straight to it.
+  const blob = storage.BLOB ? ' https://*.public.blob.vercel-storage.com' : '';
   res.set('Content-Security-Policy', [
     "default-src 'self'",
     "script-src 'self' https://www.instagram.com https://platform.twitter.com",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: https:",
-    "media-src 'self'",
+    "media-src 'self'" + blob,
     "frame-src https://www.youtube-nocookie.com https://www.google.com https://www.instagram.com https://platform.twitter.com https://syndication.twitter.com",
-    "connect-src 'self'",
+    "connect-src 'self'" + (storage.BLOB ? ' https://vercel.com https://*.vercel-storage.com' : ''),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -36,13 +41,36 @@ app.use((req, res, next) => {
   next();
 });
 // Health check for hosting platforms (before sessions, so it stays cheap).
-app.get('/healthz', (req, res) => {
-  try { require('./db').get('SELECT 1 AS ok'); res.json({ ok: true }); }
+app.get('/healthz', async (req, res) => {
+  try { await db.get('SELECT 1 AS ok'); res.json({ ok: true }); }
   catch (e) { res.status(500).json({ ok: false }); }
 });
+
+// First-run setup, once per server instance, before anything else touches the database.
+let setup = null;
+app.use(async (req, res, next) => {
+  try { await (setup = setup || require('./bootstrap')().catch((e) => { setup = null; throw e; })); next(); }
+  catch (e) { next(e); }
+});
+
+// Scheduled stories: on Vercel nothing runs in the background, so check on requests
+// (at most every 30 s per instance). The cron route in vercel.json covers quiet times.
+let lastPublishCheck = 0;
+app.use((req, res, next) => {
+  if (Date.now() - lastPublishCheck < 30000) return next();
+  lastPublishCheck = Date.now();
+  stories.publishDue().then(() => next(), (e) => { console.error('publishDue failed', e); next(); });
+});
+app.get('/cron/publish', async (req, res) => {
+  // Vercel sends CRON_SECRET as a bearer token; refuse anyone else when it's set.
+  if (process.env.CRON_SECRET && req.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) return res.status(401).end();
+  res.json({ published: await stories.publishDue() });
+});
+
 app.use(require('compression')());
-app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
-app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
+// Files under public/ (served at /static/...). On Vercel its CDN serves them before the app is reached.
+app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h', index: false }));
+if (!storage.BLOB) app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
 app.use(express.urlencoded({ extended: false, limit: '5mb' }));
 app.use(express.json({ limit: '5mb' }));
 app.use(auth.sessionMiddleware());
@@ -50,22 +78,27 @@ app.use(auth.loadUser);
 app.use(auth.csrf);
 
 // Values every template can use.
-app.use((req, res, next) => {
-  const settings = getSettings();
-  Object.assign(res.locals, util, perms, {
-    settings,
-    STATUS_LABELS: stories.STATUS_LABELS,
-    navSections: all('SELECT * FROM sections WHERE in_nav = 1 ORDER BY nav_order, id'),
-    navExtra: safeJson(settings.nav_extra, []),
-    socialLinks: safeJson(settings.social_links, []),
-    banner: stories.activeBanner(),
-    logo: util.getMedia(settings.logo_id),
-    path: req.path,
-    baseUrl: process.env.BASE_URL || `${req.protocol}://${req.get('host')}`,
-    title: '',
-    description: '',
-  });
-  next();
+app.use(async (req, res, next) => {
+  try {
+    const settings = await getSettings();
+    const [navSections, banner, logo] = await Promise.all([
+      all('SELECT * FROM sections WHERE in_nav = 1 ORDER BY nav_order, id'),
+      stories.activeBanner(),
+      util.getMedia(settings.logo_id),
+    ]);
+    Object.assign(res.locals, util, perms, {
+      settings, navSections, banner, logo,
+      STATUS_LABELS: stories.STATUS_LABELS,
+      navExtra: safeJson(settings.nav_extra, []),
+      socialLinks: safeJson(settings.social_links, []),
+      path: req.path,
+      baseUrl: process.env.BASE_URL || `${req.protocol}://${req.get('host')}`,
+      directUploads: storage.BLOB,
+      title: '',
+      description: '',
+    });
+    next();
+  } catch (e) { next(e); }
 });
 function safeJson(s, d) { try { return JSON.parse(s); } catch { return d; } }
 
@@ -82,28 +115,38 @@ app.use((err, req, res, next) => {
   res.status(status).send(`<!DOCTYPE html><meta charset="utf-8"><title>Error</title><body style="font:16px system-ui;max-width:560px;margin:80px auto;padding:0 20px"><h1 style="font-size:22px">${status === 403 ? 'Not allowed' : status === 404 ? 'Not found' : 'Something went wrong'}</h1><p>${util.esc(message)}</p><p><a href="${req.path.startsWith('/admin') ? '/admin' : '/'}">← Back</a></p></body>`);
 });
 
-// Background jobs: scheduled publishing every 30 s, nightly backup.
-setInterval(() => { try { stories.publishDue(); } catch (e) { console.error(e); } }, 30000).unref();
-stories.publishDue();
-setInterval(() => { try { backup.runIfDue(); } catch (e) { console.error('backup failed', e); } }, 15 * 60000).unref();
-
 // Warn about production settings that are easy to forget.
-if (process.env.NODE_ENV === 'production') {
+async function configWarnings() {
+  if (process.env.NODE_ENV !== 'production') return;
+  await require('./bootstrap')();
+  if (await auth.passwordLoginEnabled() && await auth.passwordIsDefault()) console.warn('[config] The staff password is still the default. Change it under Users & site, or set ADMIN_PASSWORD on a new site.');
   const missing = [];
-  if (auth.passwordLoginEnabled() && auth.passwordIsDefault()) console.warn('[config] The staff password is still the default. Change it under Users & site, or set ADMIN_PASSWORD on a new site.');
   if (!process.env.BASE_URL) missing.push('BASE_URL (share links and emails need it)');
   if (!process.env.SMTP_URL) missing.push('SMTP_URL (notification emails are saved but not sent)');
+  if (ON_VERCEL && db.LOCAL) missing.push('DATABASE_URL: on Vercel the site needs a Turso database, or everything saved is lost');
+  if (ON_VERCEL && !storage.BLOB) missing.push('BLOB_READ_WRITE_TOKEN: on Vercel uploads need Vercel Blob, or they are lost');
   for (const m of missing) console.warn('[config] Missing ' + m);
 }
 
-const port = process.env.PORT || 3000;
-const server = app.listen(port, () => console.log(`Paper site running at http://localhost:${port}  (admin: /admin)`));
+module.exports = app;
 
-// Finish open requests and close the database cleanly when the host stops the app.
-function shutdown(signal) {
-  console.log(`${signal} received, shutting down`);
-  server.close(() => { try { require('./db').db.close(); } catch {} process.exit(0); });
-  setTimeout(() => process.exit(0), 8000).unref();
+// Run as a normal server (development, Docker, Render): listen, and run the background jobs.
+if (require.main === module) {
+  configWarnings().catch((e) => console.error(e));
+  const backup = require('../scripts/backup');
+  setInterval(() => stories.publishDue().catch((e) => console.error(e)), 30000).unref();
+  if (db.LOCAL) setInterval(() => backup.runIfDue().catch((e) => console.error('backup failed', e)), 15 * 60000).unref();
+
+  const port = process.env.PORT || 3000;
+  const server = app.listen(port, () => console.log(`Paper site running at http://localhost:${port}  (admin: /admin)`));
+  // Finish open requests and close the database cleanly when the host stops the app.
+  const shutdown = (signal) => {
+    console.log(`${signal} received, shutting down`);
+    server.close(() => { try { db.client.close(); } catch {} process.exit(0); });
+    setTimeout(() => process.exit(0), 8000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+} else if (ON_VERCEL) {
+  configWarnings().catch((e) => console.error(e));
 }
-process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT', () => shutdown('SIGINT'));

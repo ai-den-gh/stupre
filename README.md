@@ -31,7 +31,7 @@ Two-factor authentication comes from the school's Google accounts, so turn it on
 
 **Built in:** scheduled stories publish themselves (checked every 30 seconds). A backup of the database and uploads runs every night after 3 a.m. and keeps 14 days; unchanged photos are shared between backups, so they take little extra space. `npm run backup` runs one now, admins can download one from Users & site, and `npm run restore -- <backup>` restores one on the next restart (see DEPLOY.md). Uploaded photos are resized to 2000 px and compressed to WebP, with a thumbnail. Alt text is required for images.
 
-**Putting it online:** see [DEPLOY.md](DEPLOY.md) for hosting (Docker or Render), Google sign-in, email, backups, and importing an old archive with `npm run import`. Staff instructions are built into the admin under **How to publish**.
+**Putting it online:** see [DEPLOY.md](DEPLOY.md) for hosting (Render, Docker, or Vercel with a Turso database and Vercel Blob for uploads), Google sign-in, email, backups, and importing an old archive with `npm run import`. Staff instructions are built into the admin under **How to publish**.
 
 **Code map:** `src/server.js` (app), `src/routes/public.js` (reader pages), `src/routes/admin*.js` (admin), `src/permissions.js` (who can do what), `src/stories.js` (workflow, homepage layout), `views/` (EJS templates), `public/` (CSS and browser JS).
 

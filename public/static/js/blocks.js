@@ -51,11 +51,20 @@
         if (!file.files[0]) return (status.textContent = 'Choose a file first.');
         if (type === 'image' && !alt.value.trim()) { status.textContent = 'Alt text is required.'; alt.focus(); return; }
         const fd = new FormData();
-        fd.append('file', file.files[0]); fd.append('alt', alt.value); fd.append('caption', caption.value);
+        fd.append('alt', alt.value); fd.append('caption', caption.value);
         fd.append('credit_person_id', credit.value); fd.append('credit_text', creditText.value);
         up.disabled = true; status.textContent = 'Uploading…';
-        const r = await fetch('/admin/api/media', { method: 'POST', body: fd, headers: { 'x-csrf-token': csrf } });
-        const m = await r.json();
+        let r, m;
+        try {
+          // On Vercel, uploads.js shrinks photos and sends videos/PDFs straight to file storage.
+          const p = window.prepareUpload ? await window.prepareUpload(file.files[0]) : { file: file.files[0] };
+          if (p.file) fd.append('file', p.file); else fd.append('file__direct', p.direct);
+          r = await fetch('/admin/api/media', { method: 'POST', body: fd, headers: { 'x-csrf-token': csrf } });
+          m = await r.json();
+        } catch (err) {
+          up.disabled = false;
+          return (status.textContent = 'Upload failed: ' + (err.message || err));
+        }
         up.disabled = false;
         if (!r.ok) return (status.textContent = m.error || 'Upload failed.');
         status.textContent = 'Uploaded.';

@@ -10,7 +10,8 @@
     "backup": "node scripts/backup.js",
     "test": "node --test test/*.test.js",
     "import": "node scripts/import.js",
-    "restore": "node scripts/restore.js"
+    "restore": "node scripts/restore.js",
+    "build:client": "esbuild client/blob-upload.js --bundle --minify --format=iife --target=es2020 --outfile=public/static/js/blob-upload.js"
   },
   "repository": {
     "type": "git",
@@ -21,6 +22,8 @@
   },
   "homepage": "https://github.com/ai-den-gh/stupre#readme",
   "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "@vercel/blob": "^2.9.0",
     "compression": "^1.8.2",
     "dom-serializer": "^3.2.0",
     "ejs": "^7.0.2",
@@ -33,5 +36,8 @@
     "sanitize-html": "^2.19.0",
     "sharp": "^0.35.6"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
 }

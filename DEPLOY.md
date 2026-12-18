@@ -70,6 +70,25 @@ docker run -d --name press --restart unless-stopped -p 127.0.0.1:3000:3000 \
 
 Put a web server that handles HTTPS in front of it, such as Caddy (`press.yourschool.org { reverse_proxy localhost:3000 }`). The `127.0.0.1:` part matters: it lets only that web server reach the site, so visitors can't go around HTTPS or fake their address to dodge the sign-in limits. Everything the site stores is in the `press-data` volume.
 
+### Option C: Vercel
+
+Vercel doesn't keep files between requests, so on Vercel the site keeps its database in **Turso** (a hosted database that works like the one the site uses on its own) and its photos, videos and PDFs in **Vercel Blob**. Both connect from inside Vercel.
+
+1. Create an account at [vercel.com](https://vercel.com) and import this GitHub repository. Leave the build settings as they are: `vercel.json` sets them.
+2. In the project, open **Storage**:
+   - **Create a database → Turso.** Connect it to the project. This adds `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for you.
+   - **Create → Blob.** Connect it to the project. This adds `BLOB_READ_WRITE_TOKEN`.
+3. Under **Settings → Environment Variables**, add the same values as in the Render table above (`BASE_URL`, `ADMIN_EMAILS`, `ADMIN_PASSWORD`, and Google and email if you set them up). Also add `CRON_SECRET` set to any long random text: it stops strangers from triggering the scheduled-publishing check.
+4. **Redeploy** so the new settings take effect. The first visit sets up the empty database: sections, pages, and accounts for the `ADMIN_EMAILS`.
+5. Under **Settings → Domains**, add your domain and create the DNS record Vercel shows you.
+
+Things that work differently on Vercel:
+
+- **Scheduled stories** go live as soon as anyone visits the site after the scheduled time. A daily check in `vercel.json` catches stories nobody has visited for. On a paid plan you can make that check more frequent, for example every 10 minutes (`*/10 * * * *`).
+- **Big uploads** go straight from the staff member's browser to Vercel Blob, because Vercel refuses any request over 4.5 MB. Photos are shrunk in the browser first. Nothing changes for staff.
+- **Backups:** the nightly backups described below don't run on Vercel. Turso keeps its own history of the database: check your Turso plan for how far back you can restore. **Download a backup now** still works, but on Vercel the file holds only the database. The photos, videos and PDFs stay in Vercel Blob, which isn't part of the download.
+- **Cost:** Vercel's free Hobby plan is for non-commercial use only. If the paper sells ads or takes payments, it needs the Pro plan. Turso and Blob have free tiers that should cover a school paper. Check current prices and limits before you sign up.
+
 ## 4. First sign-in
 
 1. Go to `https://YOUR-DOMAIN/admin` and sign in with an email from `ADMIN_EMAILS` and the password `PLSMS` (or your `ADMIN_PASSWORD`). You become an admin.
@@ -98,6 +117,8 @@ node scripts/import.js wordpress export.xml --download-images --section-map "Cam
 Stories keep their original dates, bylines, sections, tags and web addresses (as `/section/old-address`). Running the import twice is safe, because stories already there are skipped. Old writers who aren't on staff are added as alumni.
 
 ## Backups
+
+(On Vercel, see the notes under Option C: the nightly backups don't run there.)
 
 The site backs itself up every night after 3 a.m. and keeps the last 14 days in `/data/backups/`. Each backup holds the database (stories, accounts, settings, tips) and every uploaded file. Photos that haven't changed are shared between nightly backups, so 14 days of backups take about as much space as one copy of your photos plus what's new.
 

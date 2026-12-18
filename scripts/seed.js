@@ -1,14 +1,10 @@
 // Demo content: staff, one account per role, stories in every section, a print issue.
 // Run on a fresh database: `npm run seed`. Placeholder photos are generated, not real.
-const fs = require('node:fs');
-const path = require('node:path');
 const sharp = require('sharp');
-const { get, all, run, now, uniqueSlug, UPLOAD_DIR } = require('../src/db');
-require('../src/bootstrap')();
+const { get, all, run, now, uniqueSlug } = require('../src/db');
 const S = require('../src/stories');
+const storage = require('../src/storage');
 const { blocksToText } = require('../src/util');
-
-if (get("SELECT 1 AS x FROM stories")) { console.log('Stories already exist; not seeding. Delete the data/ folder to start over.'); process.exit(0); }
 
 const palette = ['#2b4c7e', '#7e2b3b', '#2b7e5a', '#7e5f2b', '#4b2b7e', '#2b6f7e', '#5a5a5a', '#8a3d1e'];
 async function placeholder(label, i, w = 1600, hgt = 1000) {
@@ -17,12 +13,15 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
     <rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.75}" cy="${hgt * 0.3}" r="${hgt * 0.22}" fill="rgba(255,255,255,.08)"/>
     <text x="60" y="${hgt - 70}" font-family="Georgia, serif" font-size="64" fill="rgba(255,255,255,.85)">${label.replace(/&/g, '&amp;')}</text></svg>`;
   const name = `seed-${i}-${Date.now().toString(36)}`;
-  await sharp(Buffer.from(svg)).webp({ quality: 80 }).toFile(path.join(UPLOAD_DIR, name + '.webp'));
-  await sharp(Buffer.from(svg)).resize({ width: 640 }).webp({ quality: 75 }).toFile(path.join(UPLOAD_DIR, name + '-640.webp'));
-  return name;
+  return {
+    main: await storage.put(name + '.webp', await sharp(Buffer.from(svg)).webp({ quality: 80 }).toBuffer(), 'image/webp'),
+    thumb: await storage.put(name + '-640.webp', await sharp(Buffer.from(svg)).resize({ width: 640 }).webp({ quality: 75 }).toBuffer(), 'image/webp'),
+  };
 }
 
 (async () => {
+  await require('../src/bootstrap')();
+  if (await get('SELECT 1 AS x FROM stories')) { console.log('Stories already exist; not seeding. Delete the data/ folder to start over.'); process.exit(0); }
   const people = [
     ['Maya Okafor', 'Editor-in-chief', 'editor', 2027, 'maya@example.edu', 'eic'],
     ['Daniel Reyes', 'News editor', 'editor', 2027, 'daniel@example.edu', 'section_editor', 'news'],
@@ -34,21 +33,21 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
     ['Ms. Elena Torres', 'Faculty adviser', 'adviser', null, 'adviser@example.edu', 'admin'],
   ];
   const ids = {};
-  people.forEach(([name, title, mrole, year, email, role, sectionSlug], i) => {
-    const pid = run('INSERT INTO people (name, slug, title, masthead_role, grad_year, bio, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      name, uniqueSlug('people', name), title, mrole, year, `${name.split(' ').slice(-2)[0]} covers campus life for the paper.`, i).lastInsertRowid;
+  for (const [i, [name, title, mrole, year, email, role, sectionSlug]] of people.entries()) {
+    const pid = (await run('INSERT INTO people (name, slug, title, masthead_role, grad_year, bio, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      name, await uniqueSlug('people', name), title, mrole, year, `${name.split(' ').slice(-2)[0]} covers campus life for the paper.`, i)).lastInsertRowid;
     ids[name] = pid;
-    run('DELETE FROM users WHERE email = ?', email);
-    const uid = run('INSERT INTO users (email, name, role, person_id) VALUES (?, ?, ?, ?)', email, name, role, pid).lastInsertRowid;
-    if (sectionSlug) run('INSERT INTO user_sections (user_id, section_id) SELECT ?, id FROM sections WHERE slug = ?', uid, sectionSlug);
-  });
+    await run('DELETE FROM users WHERE email = ?', email);
+    const uid = (await run('INSERT INTO users (email, name, role, person_id) VALUES (?, ?, ?, ?)', email, name, role, pid)).lastInsertRowid;
+    if (sectionSlug) await run('INSERT INTO user_sections (user_id, section_id) SELECT ?, id FROM sections WHERE slug = ?', uid, sectionSlug);
+  }
   // An alumni profile keeps bylines but has no access.
-  ids.alum = run("INSERT INTO people (name, slug, title, masthead_role, grad_year, status) VALUES ('Jordan Blake', 'jordan-blake', 'Former news editor', 'editor', 2025, 'alumni')").lastInsertRowid;
-  run("UPDATE users SET name = 'Web Editor (demo admin)' WHERE email = 'admin@example.edu'");
+  ids.alum = (await run("INSERT INTO people (name, slug, title, masthead_role, grad_year, status) VALUES ('Jordan Blake', 'jordan-blake', 'Former news editor', 'editor', 2025, 'alumni')")).lastInsertRowid;
+  await run("UPDATE users SET name = 'Web Editor (demo admin)' WHERE email = 'admin@example.edu'");
 
   // Demo section colors (all dark enough to read on white).
-  for (const [slug, color] of [['sports', '#1d6b3a'], ['arts', '#6b2d8a'], ['features', '#8a4b0f']]) run('UPDATE sections SET color = ? WHERE slug = ?', color, slug);
-  const sec = Object.fromEntries(all('SELECT id, slug FROM sections').map((s) => [s.slug, s.id]));
+  for (const [slug, color] of [['sports', '#1d6b3a'], ['arts', '#6b2d8a'], ['features', '#8a4b0f']]) await run('UPDATE sections SET color = ? WHERE slug = ?', color, slug);
+  const sec = Object.fromEntries((await all('SELECT id, slug FROM sections')).map((s) => [s.slug, s.id]));
   const p = (t) => ({ id: Math.random().toString(36).slice(2, 10), type: 'paragraph', html: t });
   const lorem = [
     'Students packed the auditorium on Tuesday evening as the board took up the question for the third time this year.',
@@ -77,57 +76,56 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
   for (let i = 0; i < stories.length; i++) {
     const [section, title, dek, authors, tags, opRole] = stories[i];
     const file = await placeholder(title.split(' ').slice(0, 4).join(' '), i);
-    const mid = run(`INSERT INTO media (filename, thumb, original_name, type, mime, width, height, alt, caption, credit_person_id) VALUES (?, ?, ?, 'image', 'image/webp', 1600, 1000, ?, ?, ?)`,
-      file + '.webp', file + '-640.webp', 'placeholder.webp', `Placeholder image for “${title}”`, 'Placeholder photo for the demo.', ids['Nora Kim']).lastInsertRowid;
+    const mid = (await run(`INSERT INTO media (filename, thumb, original_name, type, mime, width, height, alt, caption, credit_person_id) VALUES (?, ?, ?, 'image', 'image/webp', 1600, 1000, ?, ?, ?)`,
+      file.main, file.thumb, 'placeholder.webp', `Placeholder image for “${title}”`, 'Placeholder photo for the demo.', ids['Nora Kim'])).lastInsertRowid;
     const body = [p(lorem[0]), p(lorem[1]), { id: 'q' + i, type: 'quote', text: 'We want to be heard before anything is final.', cite: 'A junior, during public comment' }, p(lorem[2]), { id: 'h' + i, type: 'heading', level: 2, text: 'What happens next' }, p(lorem[3])];
     const pub = new Date(t0 - i * 26 * 3600000).toISOString();
-    const sid = run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, is_opinion, opinion_role, created_at, modified_at)
+    const sid = (await run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, is_opinion, opinion_role, created_at, modified_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?)`,
-    title, uniqueSlug('stories', title), dek, JSON.stringify(body), blocksToText(body), sec[section], mid, pub, section === 'opinion' ? 1 : 0, opRole || '', pub, pub).lastInsertRowid;
-    authors.forEach((a, j) => run('INSERT INTO story_authors (story_id, person_id, position) VALUES (?, ?, ?)', sid, a === 'Jordan Blake' ? ids.alum : ids[a], j));
-    tags.forEach((t) => run('INSERT INTO story_tags (story_id, tag) VALUES (?, ?)', sid, t));
-    run("INSERT INTO status_log (story_id, from_status, to_status, note) VALUES (?, 'review', 'published', 'Seeded')", sid);
-    for (let d = 0; d < 7; d++) run('INSERT INTO views (story_id, day, count) VALUES (?, ?, ?)', sid, new Date(t0 - d * 86400000).toISOString().slice(0, 10), Math.floor(Math.random() * 80) + (stories.length - i) * 5);
+    title, await uniqueSlug('stories', title), dek, JSON.stringify(body), blocksToText(body), sec[section], mid, pub, section === 'opinion' ? 1 : 0, opRole || '', pub, pub)).lastInsertRowid;
+    for (const [j, a] of authors.entries()) await run('INSERT INTO story_authors (story_id, person_id, position) VALUES (?, ?, ?)', sid, a === 'Jordan Blake' ? ids.alum : ids[a], j);
+    for (const t of tags) await run('INSERT INTO story_tags (story_id, tag) VALUES (?, ?)', sid, t);
+    await run("INSERT INTO status_log (story_id, from_status, to_status, note) VALUES (?, 'review', 'published', 'Seeded')", sid);
+    for (let d = 0; d < 7; d++) await run('INSERT INTO views (story_id, day, count) VALUES (?, ?, ?)', sid, new Date(t0 - d * 86400000).toISOString().slice(0, 10), Math.floor(Math.random() * 80) + (stories.length - i) * 5);
   }
   // A gallery for the multimedia strip.
   const gIds = [];
   for (let i = 0; i < 4; i++) {
     const f = await placeholder('Homecoming ' + (i + 1), 20 + i);
-    gIds.push(run(`INSERT INTO media (filename, thumb, original_name, type, mime, width, height, alt, caption, credit_person_id) VALUES (?, ?, 'placeholder.webp', 'image', 'image/webp', 1600, 1000, ?, '', ?)`, f + '.webp', f + '-640.webp', `Placeholder homecoming photo ${i + 1}`, ids['Nora Kim']).lastInsertRowid);
+    gIds.push((await run(`INSERT INTO media (filename, thumb, original_name, type, mime, width, height, alt, caption, credit_person_id) VALUES (?, ?, 'placeholder.webp', 'image', 'image/webp', 1600, 1000, ?, '', ?)`, f.main, f.thumb, `Placeholder homecoming photo ${i + 1}`, ids['Nora Kim'])).lastInsertRowid);
   }
   const gBody = [p('Scenes from homecoming weekend.'), { id: 'gal', type: 'gallery', media_ids: gIds }];
-  const g = run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, format) VALUES ('Photos: Homecoming weekend', 'photos-homecoming-weekend', 'The parade, the game and the dance.', ?, ?, ?, ?, 'published', ?, 'gallery')`,
-    JSON.stringify(gBody), blocksToText(gBody), sec.features, gIds[0], new Date(t0 - 3 * 86400000).toISOString()).lastInsertRowid;
-  run('INSERT INTO story_authors (story_id, person_id) VALUES (?, ?)', g, ids['Nora Kim']);
+  const g = (await run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, format) VALUES ('Photos: Homecoming weekend', 'photos-homecoming-weekend', 'The parade, the game and the dance.', ?, ?, ?, ?, 'published', ?, 'gallery')`,
+    JSON.stringify(gBody), blocksToText(gBody), sec.features, gIds[0], new Date(t0 - 3 * 86400000).toISOString())).lastInsertRowid;
+  await run('INSERT INTO story_authors (story_id, person_id) VALUES (?, ?)', g, ids['Nora Kim']);
 
   // Workflow examples: a draft, one waiting for review, one scheduled.
-  const ava = get("SELECT id FROM users WHERE email = 'ava@example.edu'").id;
-  const mk = (title, status, extra = '') => {
+  const ava = (await get("SELECT id FROM users WHERE email = 'ava@example.edu'")).id;
+  const mk = async (title, status, extra = '') => {
     const body = [p('This is a sample ' + status + ' story. Open it to try the editor.')];
-    const id = run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, status, created_by, publish_at) VALUES (?, ?, '', ?, ?, ?, ?, ?, ?)`,
-      title, uniqueSlug('stories', title), JSON.stringify(body), blocksToText(body), sec.news, status, ava, extra || null).lastInsertRowid;
-    run('INSERT INTO story_authors (story_id, person_id) VALUES (?, ?)', id, ids['Ava Johnson']);
-    run('INSERT INTO status_log (story_id, from_status, to_status, user_id) VALUES (?, NULL, ?, ?)', id, status, ava);
+    const id = (await run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, status, created_by, publish_at) VALUES (?, ?, '', ?, ?, ?, ?, ?, ?)`,
+      title, await uniqueSlug('stories', title), JSON.stringify(body), blocksToText(body), sec.news, status, ava, extra || null)).lastInsertRowid;
+    await run('INSERT INTO story_authors (story_id, person_id) VALUES (?, ?)', id, ids['Ava Johnson']);
+    await run('INSERT INTO status_log (story_id, from_status, to_status, user_id) VALUES (?, NULL, ?, ?)', id, status, ava);
   };
-  mk('Budget vote: what each option would cut', 'draft');
-  mk('Homecoming recap: record turnout at the dance', 'review');
-  mk('Spring play auditions open Friday', 'scheduled', new Date(t0 + 2 * 86400000).toISOString());
+  await mk('Budget vote: what each option would cut', 'draft');
+  await mk('Homecoming recap: record turnout at the dance', 'review');
+  await mk('Spring play auditions open Friday', 'scheduled', new Date(t0 + 2 * 86400000).toISOString());
 
   // Print issue
   const cover = await placeholder('Vol. 12 No. 3', 30, 850, 1100);
-  const coverId = run(`INSERT INTO media (filename, thumb, original_name, type, mime, width, height, alt) VALUES (?, ?, 'cover.webp', 'image', 'image/webp', 850, 1100, 'Cover of volume 12, issue 3')`, cover + '.webp', cover + '-640.webp').lastInsertRowid;
-  const pdfName = 'seed-issue.pdf';
-  fs.writeFileSync(path.join(UPLOAD_DIR, pdfName), '%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
-  const pdfId = run(`INSERT INTO media (filename, original_name, type, mime) VALUES (?, 'issue.pdf', 'pdf', 'application/pdf')`, pdfName).lastInsertRowid;
-  run('INSERT INTO print_issues (volume, number, date, cover_id, pdf_id) VALUES (12, 3, ?, ?, ?)', new Date().toISOString().slice(0, 10), coverId, pdfId);
+  const coverId = (await run(`INSERT INTO media (filename, thumb, original_name, type, mime, width, height, alt) VALUES (?, ?, 'cover.webp', 'image', 'image/webp', 850, 1100, 'Cover of volume 12, issue 3')`, cover.main, cover.thumb)).lastInsertRowid;
+  const pdfName = await storage.put('seed-issue.pdf', Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF'), 'application/pdf');
+  const pdfId = (await run(`INSERT INTO media (filename, original_name, type, mime) VALUES (?, 'issue.pdf', 'pdf', 'application/pdf')`, pdfName)).lastInsertRowid;
+  await run('INSERT INTO print_issues (volume, number, date, cover_id, pdf_id) VALUES (12, 3, ?, ?, ?)', new Date().toISOString().slice(0, 10), coverId, pdfId);
 
   // Homepage layout: lead + top stories chosen by an editor.
-  const first = all("SELECT id FROM stories WHERE status = 'published' ORDER BY published_at DESC LIMIT 5").map((r) => r.id);
-  const layout = S.emptyLayout();
+  const first = (await all("SELECT id FROM stories WHERE status = 'published' ORDER BY published_at DESC LIMIT 5")).map((r) => r.id);
+  const layout = await S.emptyLayout();
   layout.lead = first[0]; layout.top = first.slice(1, 4);
-  S.saveLayout('published', layout, null);
-  run("INSERT INTO tips (name, email, message, type) VALUES ('', '', 'The vending machines by the gym have been broken for three weeks.', 'tip')");
-  run("INSERT INTO tips (name, email, message, type) VALUES ('A parent', 'parent@example.com', 'Thank you for the coverage of the board meeting. I would like to respond to the editorial…', 'letter')");
-  require('./seed-games').seedGames();
+  await S.saveLayout('published', layout, null);
+  await run("INSERT INTO tips (name, email, message, type) VALUES ('', '', 'The vending machines by the gym have been broken for three weeks.', 'tip')");
+  await run("INSERT INTO tips (name, email, message, type) VALUES ('A parent', 'parent@example.com', 'Thank you for the coverage of the board meeting. I would like to respond to the editorial…', 'letter')");
+  await require('./seed-games').seedGames();
   console.log('Seeded demo content. Sign in at /admin with any demo account.');
-})();
+})().catch((e) => { console.error(e); process.exit(1); });

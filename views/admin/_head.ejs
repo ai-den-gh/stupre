@@ -9,6 +9,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/admin.css">
 <script src="/static/js/admin.js" defer></script>
+<% if (locals.directUploads) { %><script src="/static/js/blob-upload.js" defer></script>
+<script src="/static/js/uploads.js" defer></script><% } %>
 <style>:root{--accent:<%= settings.accent_color %>}</style>
 </head>
 <body class="admin">

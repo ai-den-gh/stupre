@@ -22,7 +22,6 @@ const { XMLParser } = require('fast-xml-parser');
 const { parseDocument } = require('htmlparser2');
 const { default: render } = require('dom-serializer');
 const { get, all, run, tx, uniqueSlug, slugify } = require('../src/db');
-require('../src/bootstrap')();
 const { cleanBlocks, blocksToText, plain } = require('../src/util');
 const { saveUpload } = require('../src/media');
 
@@ -39,27 +38,27 @@ if (!['wordpress', 'csv'].includes(format) || !file) {
 const DRY = flag('--dry-run');
 const DOWNLOAD = flag('--download-images');
 const sectionMap = Object.fromEntries(String(opt('--section-map', '')).split(',').filter(Boolean).map((p) => p.split('=').map((x) => x.trim().toLowerCase())));
-const defaultSection = get('SELECT * FROM sections WHERE slug = ?', opt('--default-section', 'news')) || get('SELECT * FROM sections ORDER BY nav_order LIMIT 1');
+let defaultSection = null; // looked up once the database is ready (see the end of the file)
 
 // ---------- Helpers ----------
-function findSection(names) {
+async function findSection(names) {
   for (const n of names) {
     const key = String(n || '').trim().toLowerCase();
     if (!key) continue;
     const slug = sectionMap[key] || slugify(key);
-    const s = get('SELECT * FROM sections WHERE slug = ? OR lower(name) = ?', slug, key);
+    const s = await get('SELECT * FROM sections WHERE slug = ? OR lower(name) = ?', slug, key);
     if (s) return s;
   }
   return defaultSection;
 }
 
 const personCache = new Map();
-function findPerson(name) {
+async function findPerson(name) {
   name = String(name || '').trim().replace(/^by\s+/i, '');
   if (!name) return null;
   if (personCache.has(name)) return personCache.get(name);
-  let p = get('SELECT id FROM people WHERE lower(name) = lower(?)', name);
-  if (!p && !DRY) p = { id: run("INSERT INTO people (name, slug, masthead_role, status) VALUES (?, ?, 'writer', 'alumni')", name, uniqueSlug('people', name)).lastInsertRowid };
+  let p = await get('SELECT id FROM people WHERE lower(name) = lower(?)', name);
+  if (!p && !DRY) p = { id: (await run("INSERT INTO people (name, slug, masthead_role, status) VALUES (?, ?, 'writer', 'alumni')", name, await uniqueSlug('people', name))).lastInsertRowid };
   const id = p ? p.id : -1;
   personCache.set(name, id);
   return id;
@@ -169,24 +168,25 @@ const stats = { imported: 0, skipped: 0, notPublished: 0 };
 async function save(item) {
   const slug = slugify(item.slug || item.title);
   if (!item.title) { stats.skipped++; return; }
-  if (get('SELECT 1 AS x FROM stories WHERE slug = ?', slug)) { stats.skipped++; console.log(`  = already here: ${item.title}`); return; }
-  const section = findSection(item.sections);
+  if (await get('SELECT 1 AS x FROM stories WHERE slug = ?', slug)) { stats.skipped++; console.log(`  = already here: ${item.title}`); return; }
+  const section = await findSection(item.sections);
   // Featured image first, so its alt text from the old site is the one kept.
   const featured = item.image ? await download(item.image, item.imageAlt || `Photo for “${item.title}”`, '') : null;
   const blocks = await htmlToBlocks(item.html, item.title);
-  const authors = [...new Set(item.authors.map(findPerson).filter(Boolean))];
+  const authors = [];
+  for (const a of item.authors) { const pid = await findPerson(a); if (pid && !authors.includes(pid)) authors.push(pid); }
   const when = item.date && !isNaN(new Date(item.date)) ? new Date(item.date).toISOString() : new Date().toISOString();
   console.log(`  + ${when.slice(0, 10)} [${section.name}] ${item.title}${authors.length ? '' : '  (no byline)'}`);
   stats.imported++;
   if (DRY) return;
-  tx(() => {
-    const sid = run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, created_at, modified_at, is_opinion)
+  await tx(async () => {
+    const sid = (await run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, created_at, modified_at, is_opinion)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?)`,
     item.title, slug, item.dek || '', JSON.stringify(blocks), blocksToText(blocks), section.id, featured || (blocks.find((b) => b.type === 'image') || {}).media_id || null,
-    when, when, when, section.slug === 'opinion' ? 1 : 0).lastInsertRowid;
-    authors.forEach((pid, i) => run('INSERT OR IGNORE INTO story_authors (story_id, person_id, position) VALUES (?, ?, ?)', sid, pid, i));
-    for (const t of new Set(item.tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean))) run('INSERT OR IGNORE INTO story_tags (story_id, tag) VALUES (?, ?)', sid, t);
-    run("INSERT INTO status_log (story_id, from_status, to_status, note) VALUES (?, NULL, 'published', 'Imported from archive')", sid);
+    when, when, when, section.slug === 'opinion' ? 1 : 0)).lastInsertRowid;
+    for (const [i, pid] of authors.entries()) await run('INSERT OR IGNORE INTO story_authors (story_id, person_id, position) VALUES (?, ?, ?)', sid, pid, i);
+    for (const t of new Set(item.tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean))) await run('INSERT OR IGNORE INTO story_tags (story_id, tag) VALUES (?, ?)', sid, t);
+    await run("INSERT INTO status_log (story_id, from_status, to_status, note) VALUES (?, NULL, 'published', 'Imported from archive')", sid);
   });
 }
 
@@ -244,6 +244,8 @@ function readCsv(textIn) {
 }
 
 (async () => {
+  await require('../src/bootstrap')();
+  defaultSection = (await get('SELECT * FROM sections WHERE slug = ?', opt('--default-section', 'news'))) || (await get('SELECT * FROM sections ORDER BY nav_order LIMIT 1'));
   const raw = fs.readFileSync(file, 'utf8');
   const items = format === 'wordpress' ? readWordPress(raw) : readCsv(raw);
   console.log(`${DRY ? '[dry run] ' : ''}Importing ${items.length} stories from ${path.basename(file)}${DOWNLOAD ? ', downloading images' : ''}…`);
@@ -252,4 +254,4 @@ function readCsv(textIn) {
   }
   console.log(`Done. Imported ${stats.imported}, skipped ${stats.skipped}${stats.notPublished ? `, ignored ${stats.notPublished} unpublished WordPress posts` : ''}.`);
   if (!DRY && stats.imported) console.log('Imported bylines that weren’t already on staff were added as alumni profiles. Check them under Staff.');
-})();
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -5,33 +5,54 @@ const { get, all, run, now, getSettings } = require('./db');
 const { atLeast } = require('./permissions');
 
 // ---------- Session store in SQLite ----------
-class SqliteStore extends session.Store {
+class DbStore extends session.Store {
   get(sid, cb) {
-    const r = get('SELECT data, expires FROM sessions WHERE sid = ?', sid);
-    if (!r || r.expires < Date.now()) return cb(null, null);
-    cb(null, JSON.parse(r.data));
+    get('SELECT data, expires FROM sessions WHERE sid = ?', sid)
+      .then((r) => cb(null, !r || r.expires < Date.now() ? null : JSON.parse(r.data)), cb);
   }
   set(sid, sess, cb) {
     const expires = sess.cookie && sess.cookie.expires ? new Date(sess.cookie.expires).getTime() : Date.now() + 86400000;
-    run('INSERT INTO sessions (sid, data, expires) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET data = excluded.data, expires = excluded.expires', sid, JSON.stringify(sess), expires);
-    cb && cb(null);
+    run('INSERT INTO sessions (sid, data, expires) VALUES (?, ?, ?) ON CONFLICT(sid) DO UPDATE SET data = excluded.data, expires = excluded.expires', sid, JSON.stringify(sess), expires)
+      .then(() => cb && cb(null), (e) => cb && cb(e));
   }
-  destroy(sid, cb) { run('DELETE FROM sessions WHERE sid = ?', sid); cb && cb(null); }
+  destroy(sid, cb) { run('DELETE FROM sessions WHERE sid = ?', sid).then(() => cb && cb(null), (e) => cb && cb(e)); }
   touch(sid, sess, cb) { this.set(sid, sess, cb); }
 }
-setInterval(() => run('DELETE FROM sessions WHERE expires < ?', Date.now()), 3600000).unref();
 
+// Built on the first request, because the secret may come from the database.
 function sessionMiddleware() {
-  let secret = process.env.SESSION_SECRET;
-  if (!secret) {
-    const r = get("SELECT value FROM settings WHERE key = '_session_secret'");
-    secret = r ? r.value : crypto.randomBytes(32).toString('hex');
-    if (!r) run("INSERT INTO settings (key, value) VALUES ('_session_secret', ?)", secret);
-  }
-  return session({
-    store: new SqliteStore(), secret, resave: false, saveUninitialized: false, name: 'paper.sid',
-    cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 14 * 86400000 },
-  });
+  let mw = null;
+  const build = async () => {
+    let secret = process.env.SESSION_SECRET;
+    if (!secret) {
+      const r = await get("SELECT value FROM settings WHERE key = '_session_secret'");
+      if (r) secret = r.value;
+      else {
+        // Two instances starting together could both get here; the first write wins and both use it.
+        await run("INSERT INTO settings (key, value) VALUES ('_session_secret', ?) ON CONFLICT(key) DO NOTHING", crypto.randomBytes(32).toString('hex'));
+        secret = (await get("SELECT value FROM settings WHERE key = '_session_secret'")).value;
+      }
+    }
+    return session({
+      store: new DbStore(), secret, resave: false, saveUninitialized: false, name: 'paper.sid',
+      cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 14 * 86400000 },
+    });
+  };
+  let building = null;
+  return async (req, res, next) => {
+    try {
+      if (!mw) mw = await (building = building || build());
+      mw(req, res, next);
+    } catch (e) { building = null; next(e); }
+  };
+}
+// Old sessions and rate-limit records are cleared out now and then (piggy-backing on requests).
+let lastSweep = 0;
+async function sweep() {
+  if (Date.now() - lastSweep < 3600000) return;
+  lastSweep = Date.now();
+  await run('DELETE FROM sessions WHERE expires < ?', Date.now());
+  await run('DELETE FROM rate_events WHERE at < ?', Date.now() - 86400000);
 }
 
 const googleConfigured = () => !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
@@ -43,47 +64,55 @@ function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
   return salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex');
 }
-function checkPassword(pw) {
-  const r = get("SELECT value FROM settings WHERE key = 'password_hash'");
+async function checkPassword(pw) {
+  const r = await get("SELECT value FROM settings WHERE key = 'password_hash'");
   if (!r || !r.value) return false;
   const [salt, hash] = r.value.split(':');
   const test = crypto.scryptSync(String(pw || ''), salt, 32);
   return crypto.timingSafeEqual(test, Buffer.from(hash, 'hex'));
 }
 function setPassword(pw) {
-  run("INSERT INTO settings (key, value) VALUES ('password_hash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", hashPassword(pw));
+  return run("INSERT INTO settings (key, value) VALUES ('password_hash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", hashPassword(pw));
 }
-if (!get("SELECT value FROM settings WHERE key = 'password_hash'")) setPassword(process.env.ADMIN_PASSWORD || DEFAULT_PASSWORD);
-const passwordLoginEnabled = () => getSettings().password_login !== '0';
+// Called once at start-up (bootstrap.js).
+async function ensurePassword() {
+  if (!(await get("SELECT value FROM settings WHERE key = 'password_hash'"))) await setPassword(process.env.ADMIN_PASSWORD || DEFAULT_PASSWORD);
+}
+const passwordLoginEnabled = async () => (await getSettings()).password_login !== '0';
 const passwordIsDefault = () => checkPassword(DEFAULT_PASSWORD);
 
 // Lock out an address after 10 wrong passwords in 15 minutes. Someone guessing from many addresses
 // is caught by a second, site-wide limit: after 50 wrong passwords from anywhere in 15 minutes,
 // password sign-in pauses for everyone until the window passes. (Google sign-in keeps working.)
+// Counts live in the database, so they hold across all of Vercel's server instances.
 const WINDOW = 15 * 60000, PER_ADDRESS = 10, SITE_WIDE = 50;
-const attempts = new Map();
-let siteFailures = [];
-function tooManyAttempts(ip) {
-  const t = Date.now();
-  const list = (attempts.get(ip) || []).filter((x) => t - x < WINDOW);
-  attempts.set(ip, list);
-  siteFailures = siteFailures.filter((x) => t - x < WINDOW);
-  if (siteFailures.length >= SITE_WIDE) return 'busy';
-  return list.length >= PER_ADDRESS ? 'locked' : null;
+const countSince = async (bucket, ms) => (await get('SELECT COUNT(*) AS n FROM rate_events WHERE bucket = ? AND at > ?', bucket, Date.now() - ms)).n;
+async function tooManyAttempts(ip) {
+  if (await countSince('login:*', WINDOW) >= SITE_WIDE) return 'busy';
+  return (await countSince('login:' + ip, WINDOW)) >= PER_ADDRESS ? 'locked' : null;
 }
-function recordFailure(ip) {
-  (attempts.get(ip) || attempts.set(ip, []).get(ip)).push(Date.now());
-  siteFailures.push(Date.now());
-  if (siteFailures.length === SITE_WIDE) console.warn('[security] 50 wrong staff passwords in 15 minutes; password sign-in paused. Someone may be guessing it.');
+async function recordFailure(ip) {
+  await run('INSERT INTO rate_events (bucket, at) VALUES (?, ?), (?, ?)', 'login:' + ip, Date.now(), 'login:*', Date.now());
+  if (await countSince('login:*', WINDOW) === SITE_WIDE) console.warn('[security] 50 wrong staff passwords in 15 minutes; password sign-in paused. Someone may be guessing it.');
 }
-setInterval(() => { const t = Date.now(); for (const [k, v] of attempts) if (v.every((x) => t - x > 15 * 60000)) attempts.delete(k); }, 15 * 60000).unref();
+// For other forms (tips, newsletter): true if this address already sent `max` in the last `ms`.
+async function rateLimited(bucket, max, ms) {
+  if (await countSince(bucket, ms) >= max) return true;
+  await run('INSERT INTO rate_events (bucket, at) VALUES (?, ?)', bucket, Date.now());
+  return false;
+}
 
 // Load the signed-in user on every request. Users whose staff profile is set to alumni lose access.
-function loadUser(req, res, next) {
+async function loadUser(req, res, next) {
   req.user = null;
+  sweep().catch((e) => console.error('sweep failed', e.message));
   if (req.session && req.session.userId) {
-    const u = get(`SELECT u.*, p.status AS person_status, p.name AS person_name FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.id = ?`, req.session.userId);
-    if (u && u.active && u.person_status !== 'alumni') { u.name = u.person_name || u.name || u.email; req.user = u; }
+    const u = await get(`SELECT u.*, p.status AS person_status, p.name AS person_name FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.id = ?`, req.session.userId);
+    if (u && u.active && u.person_status !== 'alumni') {
+      u.name = u.person_name || u.name || u.email;
+      u._sections = (await all('SELECT section_id FROM user_sections WHERE user_id = ?', u.id)).map((r) => r.section_id);
+      req.user = u;
+    }
     else req.session.userId = null;
   }
   res.locals.user = req.user;
@@ -117,42 +146,41 @@ function signIn(req, user) {
   return new Promise((resolve, reject) => req.session.regenerate((err) => {
     if (err) return reject(err);
     req.session.userId = user.id;
-    run('UPDATE users SET last_login = ? WHERE id = ?', now(), user.id);
-    resolve();
+    run('UPDATE users SET last_login = ? WHERE id = ?', now(), user.id).then(() => resolve(), reject);
   }));
 }
 
 // Accounts are created by an admin. Emails listed in ADMIN_EMAILS get an admin account on first sign-in.
-function findOrBootstrap(email, name) {
-  let u = get('SELECT * FROM users WHERE email = ?', email);
+async function findOrBootstrap(email, name) {
+  let u = await get('SELECT * FROM users WHERE email = ?', email);
   const bootstrap = (process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (!u && bootstrap.includes(email.toLowerCase())) {
-    run("INSERT INTO users (email, name, role) VALUES (?, ?, 'admin')", email, name || '');
-    u = get('SELECT * FROM users WHERE email = ?', email);
+    await run("INSERT INTO users (email, name, role) VALUES (?, ?, 'admin') ON CONFLICT(email) DO NOTHING", email, name || '');
+    u = await get('SELECT * FROM users WHERE email = ?', email);
   }
   return u;
 }
 
 const router = express.Router();
 
-router.get('/login', (req, res) => {
+router.get('/login', async (req, res) => {
   if (req.user) return res.redirect('/admin');
   // In development, list the demo accounts' emails as a reminder (they still need the password).
-  const hints = process.env.NODE_ENV !== 'production' ? all(`SELECT u.email, u.role FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.active = 1 AND (p.status IS NULL OR p.status != 'alumni') ORDER BY u.role DESC, u.email`) : [];
-  res.render('admin/login', { title: 'Sign in', google: googleConfigured(), password: passwordLoginEnabled(), hints, next: req.query.next || '/admin', error: req.query.error, email: req.query.email || '' });
+  const hints = process.env.NODE_ENV !== 'production' ? await all(`SELECT u.email, u.role FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.active = 1 AND (p.status IS NULL OR p.status != 'alumni') ORDER BY u.role DESC, u.email`) : [];
+  res.render('admin/login', { title: 'Sign in', google: googleConfigured(), password: await passwordLoginEnabled(), hints, next: req.query.next || '/admin', error: req.query.error, email: req.query.email || '' });
 });
 
 router.post('/login/password', async (req, res) => {
-  if (!passwordLoginEnabled()) return res.status(404).send('Not found');
+  if (!(await passwordLoginEnabled())) return res.status(404).send('Not found');
   const email = String(req.body.email || '').trim();
   const back = (err) => res.redirect(`/admin/login?error=${err}&email=${encodeURIComponent(email)}&next=${encodeURIComponent(safeNext(req.body.next))}`);
-  const blocked = tooManyAttempts(req.ip);
+  const blocked = await tooManyAttempts(req.ip);
   if (blocked) return back(blocked);
   // Wrong password and unknown email give the same answer, so a guesser can't tell when the password is right.
-  if (!checkPassword(req.body.password)) { recordFailure(req.ip); return back('nomatch'); }
-  const found = email && findOrBootstrap(email, '');
-  const u = found && get(`SELECT u.* FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.id = ? AND u.active = 1 AND (p.status IS NULL OR p.status != 'alumni')`, found.id);
-  if (!u) { recordFailure(req.ip); return back('nomatch'); }
+  if (!(await checkPassword(req.body.password))) { await recordFailure(req.ip); return back('nomatch'); }
+  const found = email && await findOrBootstrap(email, '');
+  const u = found && await get(`SELECT u.* FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.id = ? AND u.active = 1 AND (p.status IS NULL OR p.status != 'alumni')`, found.id);
+  if (!u) { await recordFailure(req.ip); return back('nomatch'); }
   await signIn(req, u);
   res.redirect(safeNext(req.body.next));
 });
@@ -160,11 +188,11 @@ router.post('/login/password', async (req, res) => {
 function safeNext(n) { return typeof n === 'string' && n.startsWith('/admin') && !n.startsWith('//') ? n : '/admin'; }
 function baseUrl(req) { return process.env.BASE_URL || `${req.protocol}://${req.get('host')}`; }
 
-router.get('/login/google', (req, res) => {
+router.get('/login/google', async (req, res) => {
   if (!googleConfigured()) return res.redirect('/admin/login');
   const state = crypto.randomBytes(16).toString('hex');
   req.session.oauth = { state, next: safeNext(req.query.next) };
-  const domain = process.env.GOOGLE_ALLOWED_DOMAIN || getSettings().allowed_domain;
+  const domain = process.env.GOOGLE_ALLOWED_DOMAIN || (await getSettings()).allowed_domain;
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: baseUrl(req) + '/admin/auth/google/callback',
     response_type: 'code', scope: 'openid email profile', state, prompt: 'select_account',
@@ -189,14 +217,14 @@ router.get('/auth/google/callback', async (req, res) => {
     if (!tok.id_token) throw new Error('no id_token');
     // The token came straight from Google over HTTPS, so its claims can be read without a signature check.
     const claims = JSON.parse(Buffer.from(tok.id_token.split('.')[1], 'base64url').toString());
-    const domain = process.env.GOOGLE_ALLOWED_DOMAIN || getSettings().allowed_domain;
+    const domain = process.env.GOOGLE_ALLOWED_DOMAIN || (await getSettings()).allowed_domain;
     if (claims.aud !== process.env.GOOGLE_CLIENT_ID || !claims.email_verified) throw new Error('bad token');
     if (domain && claims.hd !== domain) return res.redirect('/admin/login?error=domain');
-    const u = findOrBootstrap(claims.email, claims.name);
+    const u = await findOrBootstrap(claims.email, claims.name);
     if (!u || !u.active) return res.redirect('/admin/login?error=nouser');
-    const person = u.person_id && get('SELECT status FROM people WHERE id = ?', u.person_id);
+    const person = u.person_id && await get('SELECT status FROM people WHERE id = ?', u.person_id);
     if (person && person.status === 'alumni') return res.redirect('/admin/login?error=alumni');
-    if (!u.name && claims.name) run('UPDATE users SET name = ? WHERE id = ?', claims.name, u.id);
+    if (!u.name && claims.name) await run('UPDATE users SET name = ? WHERE id = ?', claims.name, u.id);
     await signIn(req, u);
     res.redirect(saved.next);
   } catch (e) {
@@ -207,4 +235,4 @@ router.get('/auth/google/callback', async (req, res) => {
 
 router.post('/logout', (req, res) => req.session.destroy(() => res.redirect('/')));
 
-module.exports = { sessionMiddleware, loadUser, csrf, requireUser, requireRole, router, googleConfigured, setPassword, checkPassword, passwordIsDefault, passwordLoginEnabled };
+module.exports = { sessionMiddleware, loadUser, csrf, requireUser, requireRole, router, googleConfigured, setPassword, checkPassword, passwordIsDefault, passwordLoginEnabled, ensurePassword, rateLimited };

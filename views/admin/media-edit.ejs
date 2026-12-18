@@ -4,7 +4,7 @@
 <% if (typeof saved !== 'undefined' && saved === 'captions') { %><p class="flash ok">Captions updated.</p><% } %>
 <div class="two-col">
   <div>
-    <% if (m.type === 'image') { %><img class="media-big" src="<%= mediaUrl(m) %>" alt="<%= m.alt %>"><% } else if (m.type === 'video') { %><video controls src="<%= mediaUrl(m) %>" class="media-big"><% if (m.captions) { %><track kind="captions" src="/uploads/<%= m.captions %>" srclang="en" label="English" default><% } %></video>
+    <% if (m.type === 'image') { %><img class="media-big" src="<%= mediaUrl(m) %>" alt="<%= m.alt %>"><% } else if (m.type === 'video') { %><video controls src="<%= mediaUrl(m) %>" class="media-big"><% if (m.captions) { %><track kind="captions" src="<%= fileUrl(m.captions) %>" srclang="en" label="English" default><% } %></video>
     <section class="side-box captions-box">
       <h3>Captions <% if (!m.captions) { %><span class="pill pill-changes">Needed</span><% } else { %><span class="pill pill-published">Added</span><% } %></h3>
       <p class="small">Videos with sound need captions so deaf and hard-of-hearing readers can follow them. Upload a <strong>.vtt</strong> or <strong>.srt</strong> file. YouTube Studio and most video editors can make one for you; check it for mistakes first.</p>

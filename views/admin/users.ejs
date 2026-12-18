@@ -68,9 +68,13 @@
 </form>
 
 <h2>Backups</h2>
+<% if (backups) { %>
 <p>The site backs itself up every night and keeps the last 14 days<% if (backups.length) { %> (newest: <%= backups[0] %>, <%= backups.length %> kept)<% } else { %>. No backup has run yet<% } %>. Those copies sit on the same disk as the site, so <strong>once a month, download one and keep it at school</strong>, for example on a school drive.</p>
+<% } else { %>
+<p>On Vercel, the database lives in Turso and uploads in Vercel Blob. Turso keeps its own restore points (see DEPLOY.md). As an extra copy, <strong>once a month, download a backup and keep it at school</strong>, for example on a school drive.</p>
+<% } %>
 <p><a class="btn" href="/admin/backup/download">Download a backup now (.tar.gz)</a></p>
-<p class="small muted">It holds everything: stories, accounts, settings and every uploaded photo, video and PDF. Keep it private: it includes staff emails and tips. To restore from it, see “Backups” in DEPLOY.md.</p>
+<p class="small muted">It holds everything: stories, accounts, settings<% if (backups) { %> and every uploaded photo, video and PDF<% } else { %>. Photos, videos and PDFs stay in Vercel Blob and aren’t in the file<% } %>. Keep it private: it includes staff emails and tips. To restore from it, see “Backups” in DEPLOY.md.</p>
 
 <h2>Export</h2>
 <p>Download everything the paper has published, for example to move to another tool or keep a copy at school. Photos stay on this site; the exports link to them.</p>

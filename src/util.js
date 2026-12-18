@@ -1,10 +1,10 @@
 const sanitizeHtml = require('sanitize-html');
-const { get, all, run, getSettings } = require('./db');
+const { get, all, run, cachedSettings } = require('./db');
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- Time ----------
-function tz() { return getSettings().timezone || 'UTC'; }
+function tz() { return cachedSettings().timezone || 'UTC'; }
 
 function fmtDate(iso, opts = {}) {
   if (!iso) return '';
@@ -102,13 +102,23 @@ function blocksToText(blocks) {
   return parseBlocks(blocks).map((b) => b.type === 'paragraph' ? plain(b.html) : b.type === 'heading' ? b.text : b.type === 'quote' ? b.text : b.caption || '').join('\n');
 }
 
+// A stored file name is either a local file under /uploads or, on Vercel, a full Blob URL.
+const fileUrl = (f) => (!f ? '' : /^https?:\/\//.test(f) ? f : '/uploads/' + f);
 function mediaUrl(m, thumb = false) {
   if (!m) return '';
-  return '/uploads/' + (thumb && m.thumb ? m.thumb : m.filename);
+  return fileUrl(thumb && m.thumb ? m.thumb : m.filename);
 }
-function getMedia(id) {
+const MEDIA_SQL = 'SELECT m.*, p.name AS credit_name, p.slug AS credit_slug FROM media m LEFT JOIN people p ON p.id = m.credit_person_id';
+async function getMedia(id) {
   if (!id) return null;
-  return get(`SELECT m.*, p.name AS credit_name, p.slug AS credit_slug FROM media m LEFT JOIN people p ON p.id = m.credit_person_id WHERE m.id = ?`, id) || null;
+  return (await get(`${MEDIA_SQL} WHERE m.id = ?`, id)) || null;
+}
+// Many at once, as a map of id -> media (one query instead of one per photo).
+async function getMediaMap(ids) {
+  const list = [...new Set(ids.filter(Boolean).map(Number))];
+  if (!list.length) return {};
+  const rows = await all(`${MEDIA_SQL} WHERE m.id IN (${list.map(() => '?').join(',')})`, ...list);
+  return Object.fromEntries(rows.map((m) => [m.id, m]));
 }
 function creditOf(m) {
   if (!m) return '';
@@ -120,7 +130,7 @@ function figure(m, caption, cls = '') {
   const cap = caption || m.caption;
   const credit = creditOf(m);
   if (m.type === 'video') {
-    const track = m.captions ? `<track kind="captions" src="/uploads/${esc(m.captions)}" srclang="en" label="English" default>` : '';
+    const track = m.captions ? `<track kind="captions" src="${esc(fileUrl(m.captions))}" srclang="en" label="English" default>` : '';
     return `<figure class="${cls}"><video controls preload="metadata" src="${esc(mediaUrl(m))}">${track}</video>${cap || credit ? `<figcaption>${esc(cap)} ${credit ? `<span class="credit">${esc(credit)}</span>` : ''}</figcaption>` : ''}</figure>`;
   }
   return `<figure class="${cls}"><img src="${esc(mediaUrl(m))}" alt="${esc(m.alt)}" loading="lazy" width="${m.width || ''}" height="${m.height || ''}">` +
@@ -156,8 +166,11 @@ function embedHtml(url) {
   return `<p class="embed-link"><a href="${esc(u.href)}" rel="noopener">${esc(u.href)}</a></p>`;
 }
 
-function renderBlocks(body) {
-  return parseBlocks(body).map((b) => {
+async function renderBlocks(body) {
+  const blocks = parseBlocks(body);
+  const media = await getMediaMap(blocks.flatMap((b) => [b.media_id, ...(b.media_ids || [])]));
+  const getMedia = (id) => media[id] || null;
+  return blocks.map((b) => {
     switch (b.type) {
       case 'paragraph': return b.html && b.html.trim() ? `<p>${cleanInline(b.html)}</p>` : '';
       case 'heading': return `<h${b.level === 3 ? 3 : 2}>${esc(b.text)}</h${b.level === 3 ? 3 : 2}>`;
@@ -179,18 +192,24 @@ if (process.env.SMTP_URL) {
   try { transport = require('nodemailer').createTransport(process.env.SMTP_URL); }
   catch { console.warn('SMTP_URL is set but nodemailer is not installed. Run: npm i nodemailer'); }
 }
-function sendEmail(to, subject, body) {
+// Saves the email to the outbox and sends it. Waits for the mail server (up to 10 s), because on
+// Vercel work left running after the page is sent can be cut off. A failed send never breaks the page.
+async function sendEmail(to, subject, body) {
   if (!to) return;
-  const info = run('INSERT INTO emails (to_email, subject, body) VALUES (?, ?, ?)', to, subject, body);
+  const info = await run('INSERT INTO emails (to_email, subject, body) VALUES (?, ?, ?)', to, subject, body);
   if (!transport) { console.log(`[email] to=${to} subject="${subject}" (no SMTP_URL set; saved to outbox)`); return; }
-  transport.sendMail({ from: process.env.MAIL_FROM || 'no-reply@localhost', to, subject, text: body })
-    .then(() => run('UPDATE emails SET sent = 1 WHERE id = ?', info.lastInsertRowid))
-    .catch((e) => console.error('[email] failed:', e.message));
+  try {
+    await Promise.race([
+      transport.sendMail({ from: process.env.MAIL_FROM || 'no-reply@localhost', to, subject, text: body }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 10000)),
+    ]);
+    await run('UPDATE emails SET sent = 1 WHERE id = ?', info.lastInsertRowid);
+  } catch (e) { console.error('[email] failed:', e.message); }
 }
 
 module.exports = {
   contrastOnWhite, sectionColor,
   esc, fmtDate, fmtDateTime, fmtShort, toLocalInput, fromLocalInput, todayLocal,
   cleanInline, plain, parseBlocks, cleanBlocks, blocksToText, renderBlocks, embedHtml,
-  mediaUrl, getMedia, creditOf, figure, sendEmail,
+  mediaUrl, fileUrl, getMedia, getMediaMap, creditOf, figure, sendEmail,
 };

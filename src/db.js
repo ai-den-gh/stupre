@@ -1,31 +1,37 @@
-// SQLite database (built into Node 22+). One file under DATA_DIR.
+// The database. Locally (development, tests, Docker) it's a SQLite file under DATA_DIR.
+// On Vercel, where nothing written to disk is kept, set DATABASE_URL (and DATABASE_AUTH_TOKEN)
+// to a Turso database, which speaks the same SQL. Every helper here is async.
 const fs = require('node:fs');
 const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
+const { AsyncLocalStorage } = require('node:async_hooks');
+const { createClient } = require('@libsql/client');
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
+const DB_URL = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL || 'file:' + path.join(DATA_DIR, 'paper.db');
+const LOCAL = DB_URL.startsWith('file:');
 
-// A restore staged by `npm run restore` is swapped in here, before the database opens.
-// The current data is set aside in backups/before-restore-<time>, never deleted.
-const STAGED = path.join(DATA_DIR, 'restore');
-if (fs.existsSync(path.join(STAGED, 'paper.db')) && fs.existsSync(path.join(STAGED, 'READY'))) {
-  const aside = path.join(DATA_DIR, 'backups', 'before-restore-' + new Date().toISOString().replace(/[:.]/g, '-'));
-  fs.mkdirSync(aside, { recursive: true });
-  for (const f of ['paper.db', 'paper.db-wal', 'paper.db-shm', 'uploads']) {
-    if (fs.existsSync(path.join(DATA_DIR, f))) fs.renameSync(path.join(DATA_DIR, f), path.join(aside, f));
+if (LOCAL) {
+  // A restore staged by `npm run restore` is swapped in here, before the database opens.
+  // The current data is set aside in backups/before-restore-<time>, never deleted.
+  const STAGED = path.join(DATA_DIR, 'restore');
+  if (fs.existsSync(path.join(STAGED, 'paper.db')) && fs.existsSync(path.join(STAGED, 'READY'))) {
+    const aside = path.join(DATA_DIR, 'backups', 'before-restore-' + new Date().toISOString().replace(/[:.]/g, '-'));
+    fs.mkdirSync(aside, { recursive: true });
+    for (const f of ['paper.db', 'paper.db-wal', 'paper.db-shm', 'uploads']) {
+      if (fs.existsSync(path.join(DATA_DIR, f))) fs.renameSync(path.join(DATA_DIR, f), path.join(aside, f));
+    }
+    fs.renameSync(path.join(STAGED, 'paper.db'), path.join(DATA_DIR, 'paper.db'));
+    if (fs.existsSync(path.join(STAGED, 'uploads'))) fs.renameSync(path.join(STAGED, 'uploads'), UPLOAD_DIR);
+    fs.rmSync(STAGED, { recursive: true, force: true });
+    console.log(`[restore] Restored the backup. The data it replaced is in ${aside}`);
   }
-  fs.renameSync(path.join(STAGED, 'paper.db'), path.join(DATA_DIR, 'paper.db'));
-  if (fs.existsSync(path.join(STAGED, 'uploads'))) fs.renameSync(path.join(STAGED, 'uploads'), UPLOAD_DIR);
-  fs.rmSync(STAGED, { recursive: true, force: true });
-  console.log(`[restore] Restored the backup. The data it replaced is in ${aside}`);
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 }
-fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-const db = new DatabaseSync(path.join(DATA_DIR, 'paper.db'));
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+const client = createClient({ url: DB_URL, authToken: process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN });
 
-db.exec(`
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
 
 CREATE TABLE IF NOT EXISTS sections (
@@ -134,17 +140,18 @@ CREATE TABLE IF NOT EXISTS emails (
   created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
 CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, data TEXT NOT NULL, expires INTEGER NOT NULL);
-`);
-
-// Small migrations for databases created by earlier versions.
-function addColumn(table, column, type) {
-  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-}
-// When the story text was last changed, and by whom (used to stop two people overwriting each other).
-addColumn('stories', 'content_at', 'TEXT');
-addColumn('stories', 'content_by', 'INTEGER');
-// Caption file (WebVTT) for uploaded videos.
-addColumn('media', 'captions', 'TEXT');
+CREATE TABLE IF NOT EXISTS games (
+  id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', slug TEXT UNIQUE,
+  intro TEXT DEFAULT '', data TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'draft',
+  published_at TEXT, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  modified_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS games_status ON games(status, published_at);
+-- Sign-in failures and form posts, for rate limits that work across many server instances.
+CREATE TABLE IF NOT EXISTS rate_events (bucket TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS rate_events_bucket ON rate_events(bucket, at);
+`;
 
 const DEFAULT_SETTINGS = {
   site_name: 'PLSMS Student Press',
@@ -161,35 +168,80 @@ const DEFAULT_SETTINGS = {
   allowed_domain: '',
 };
 
-// Helpers
+// Helpers. Inside tx(), they run on the transaction automatically.
 const now = () => new Date().toISOString();
-const get = (sql, ...p) => db.prepare(sql).get(...p);
-const all = (sql, ...p) => db.prepare(sql).all(...p);
-const run = (sql, ...p) => db.prepare(sql).run(...p);
-
-function tx(fn) {
-  db.exec('BEGIN');
-  try { const r = fn(); db.exec('COMMIT'); return r; }
-  catch (e) { db.exec('ROLLBACK'); throw e; }
+const txStore = new AsyncLocalStorage();
+const conn = () => txStore.getStore() || client;
+const plain = (rs) => rs.rows.map((row) => { const o = {}; rs.columns.forEach((c) => { o[c] = row[c]; }); return o; });
+const args = (p) => p.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
+async function all(sql, ...p) { await ready(); return plain(await conn().execute({ sql, args: args(p) })); }
+async function get(sql, ...p) { return (await all(sql, ...p))[0]; }
+async function run(sql, ...p) {
+  await ready();
+  const r = await conn().execute({ sql, args: args(p) });
+  return { changes: r.rowsAffected, lastInsertRowid: r.lastInsertRowid === undefined ? undefined : Number(r.lastInsertRowid) };
+}
+// Runs fn as one all-or-nothing transaction. fn is async and uses the normal helpers.
+async function tx(fn) {
+  await ready();
+  if (txStore.getStore()) return fn(); // already inside one
+  const t = await client.transaction('write');
+  try {
+    const r = await txStore.run(t, fn);
+    await t.commit();
+    return r;
+  } catch (e) { await t.rollback().catch(() => {}); throw e; }
+  finally { t.close(); }
 }
 
-function getSettings() {
+// Create tables and apply small migrations once per process, before the first query.
+let readyPromise = null;
+function ready() {
+  if (!readyPromise) {
+    readyPromise = (async () => {
+      if (LOCAL) await client.execute('PRAGMA journal_mode = WAL');
+      await client.execute('PRAGMA foreign_keys = ON');
+      await client.executeMultiple(SCHEMA);
+      const addColumn = async (table, column, type) => {
+        const cols = plain(await client.execute(`PRAGMA table_info(${table})`));
+        if (!cols.some((c) => c.name === column)) await client.execute(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      };
+      // When the story text was last changed, and by whom (stops two people overwriting each other).
+      await addColumn('stories', 'content_at', 'TEXT');
+      await addColumn('stories', 'content_by', 'INTEGER');
+      // Caption file (WebVTT) for uploaded videos.
+      await addColumn('media', 'captions', 'TEXT');
+    })().catch((e) => { readyPromise = null; throw e; });
+  }
+  return readyPromise;
+}
+
+// Settings are read on every page, so keep them for a few seconds instead of asking the database
+// each time. On Vercel, a change shows up on other server instances within that time.
+let settingsCache = null, settingsAt = 0;
+async function getSettings() {
+  if (settingsCache && Date.now() - settingsAt < 5000) return { ...settingsCache };
   const out = { ...DEFAULT_SETTINGS };
-  for (const r of all('SELECT key, value FROM settings')) out[r.key] = r.value;
-  return out;
+  for (const r of await all('SELECT key, value FROM settings')) out[r.key] = r.value;
+  settingsCache = out; settingsAt = Date.now();
+  return { ...out };
 }
-function setSetting(key, value) {
-  run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, String(value ?? ''));
+// The last settings read, for code that can't wait (date formatting in templates). Every page
+// request reads fresh settings first, so this is at most a few seconds old.
+const cachedSettings = () => settingsCache || DEFAULT_SETTINGS;
+async function setSetting(key, value) {
+  await run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, String(value ?? ''));
+  settingsCache = null;
 }
 
 function slugify(s) {
   return String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'untitled';
 }
-function uniqueSlug(table, base, exceptId) {
+async function uniqueSlug(table, base, exceptId) {
   let slug = slugify(base), i = 2;
-  while (get(`SELECT id FROM ${table} WHERE slug = ? AND id IS NOT ?`, slug, exceptId ?? null)) slug = `${slugify(base)}-${i++}`;
+  while (await get(`SELECT id FROM ${table} WHERE slug = ? AND id IS NOT ?`, slug, exceptId ?? null)) slug = `${slugify(base)}-${i++}`;
   return slug;
 }
 
-module.exports = { db, DATA_DIR, UPLOAD_DIR, get, all, run, tx, now, getSettings, setSetting, slugify, uniqueSlug, DEFAULT_SETTINGS };
+module.exports = { client, LOCAL, DB_URL, DATA_DIR, UPLOAD_DIR, ready, get, all, run, tx, now, getSettings, cachedSettings, setSetting, slugify, uniqueSlug, DEFAULT_SETTINGS };

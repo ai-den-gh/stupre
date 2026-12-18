@@ -7,37 +7,37 @@ const { requireRole } = require('../auth');
 const router = express.Router();
 const editor = requireRole('section_editor');
 
-router.get('/games', editor, (req, res) => {
-  const games = all(`SELECT g.*, u.name AS author FROM games g LEFT JOIN users u ON u.id = g.created_by
+router.get('/games', editor, async (req, res) => {
+  const games = await all(`SELECT g.*, u.name AS author FROM games g LEFT JOIN users u ON u.id = g.created_by
     ORDER BY CASE g.status WHEN 'draft' THEN 0 ELSE 1 END, COALESCE(g.published_at, g.created_at) DESC`);
   res.render('admin/games', { title: 'Games', games, TYPES: G.TYPES });
 });
 
-router.post('/games/new', editor, (req, res) => {
+router.post('/games/new', editor, async (req, res) => {
   const type = G.TYPES[req.body.type] ? req.body.type : 'quiz';
   const title = `${G.TYPES[type].label}: ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
-  const r = run('INSERT INTO games (type, title, data, created_by) VALUES (?, ?, ?, ?)', type, title, '{}', req.user.id);
+  const r = await run('INSERT INTO games (type, title, data, created_by) VALUES (?, ?, ?, ?)', type, title, '{}', req.user.id);
   res.redirect(`/admin/games/${r.lastInsertRowid}`);
 });
 
-function loadGame(req, res) {
-  const game = get('SELECT * FROM games WHERE id = ?', req.params.id);
+async function loadGame(req, res) {
+  const game = await get('SELECT * FROM games WHERE id = ?', req.params.id);
   if (!game) { res.status(404).render('admin/forbidden', { title: 'Not found', message: 'That game doesn’t exist.' }); return null; }
   game.parsed = JSON.parse(game.data || '{}');
   return game;
 }
 
-function render(res, game, { errors = [], saved = false } = {}) {
-  let stories = all("SELECT id, title FROM stories WHERE status = 'published' ORDER BY published_at DESC LIMIT 60");
+async function render(res, game, { errors = [], saved = false } = {}) {
+  let stories = await all("SELECT id, title FROM stories WHERE status = 'published' ORDER BY published_at DESC LIMIT 60");
   // Keep stories an older quiz already links to, even if they've dropped off the recent list.
   const linked = (game.parsed.questions || []).map((q) => q.story_id).filter((id) => id && !stories.some((x) => x.id === id));
-  if (linked.length) stories = stories.concat(all(`SELECT id, title FROM stories WHERE id IN (${linked.map(() => '?').join(',')})`, ...linked));
+  if (linked.length) stories = stories.concat(await all(`SELECT id, title FROM stories WHERE id IN (${linked.map(() => '?').join(',')})`, ...linked));
   res.render('admin/game-edit', { title: game.title || 'Game', game, d: game.parsed, xw: game.type === 'crossword' ? G.parseCrosswordGrid(game.parsed.gridText || '') : null, errors, saved, stories, TYPES: G.TYPES });
 }
 
-router.get('/games/:id', editor, (req, res) => {
-  const game = loadGame(req, res);
-  if (game) render(res, game, { saved: req.query.saved === '1' });
+router.get('/games/:id', editor, async (req, res) => {
+  const game = await loadGame(req, res);
+  if (game) await render(res, game, { saved: req.query.saved === '1' });
 });
 
 // Form fields come in flat (q_0, opt_0_1 ...), so they work without JavaScript.
@@ -57,12 +57,12 @@ function crosswordInput(b) {
   return { grid: b.grid, clues };
 }
 
-router.post('/games/:id', editor, (req, res) => {
-  const game = loadGame(req, res);
+router.post('/games/:id', editor, async (req, res) => {
+  const game = await loadGame(req, res);
   if (!game) return;
   const b = req.body;
   if (b.action === 'delete') {
-    run('DELETE FROM games WHERE id = ?', game.id);
+    await run('DELETE FROM games WHERE id = ?', game.id);
     return res.redirect('/admin/games');
   }
   const title = String(b.title || '').trim().slice(0, 200) || G.TYPES[game.type].label;
@@ -79,16 +79,16 @@ router.post('/games/:id', editor, (req, res) => {
   const wantsPublish = b.action === 'publish' || (status === 'published' && b.action !== 'unpublish');
   if (wantsPublish && errors.length) {
     game.title = title; game.intro = intro; game.parsed = data;
-    return render(res, game, { errors: status === 'published' ? ['Not saved: the live puzzle would break.', ...errors] : errors });
+    return await render(res, game, { errors: status === 'published' ? ['Not saved: the live puzzle would break.', ...errors] : errors });
   }
   if (b.action === 'publish') status = 'published';
-  const slug = game.slug || (status === 'published' ? uniqueSlug('games', title) : null);
+  const slug = game.slug || (status === 'published' ? await uniqueSlug('games', title) : null);
   const publishedAt = status === 'published' ? game.published_at || now() : game.published_at;
-  run('UPDATE games SET title = ?, intro = ?, data = ?, status = ?, slug = ?, published_at = ?, modified_at = ? WHERE id = ?',
+  await run('UPDATE games SET title = ?, intro = ?, data = ?, status = ?, slug = ?, published_at = ?, modified_at = ? WHERE id = ?',
     title, intro, JSON.stringify(data), status, slug, publishedAt, now(), game.id);
   if (errors.length) {
     game.title = title; game.intro = intro; game.parsed = data; game.status = status;
-    return render(res, game, { errors: ['Saved as a draft. Fix these before publishing:', ...errors] });
+    return await render(res, game, { errors: ['Saved as a draft. Fix these before publishing:', ...errors] });
   }
   res.redirect(`/admin/games/${game.id}?saved=1`);
 });

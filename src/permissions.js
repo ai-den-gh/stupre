@@ -1,5 +1,7 @@
 // Roles, from least to most access. Each role can do everything the roles before it can.
-const { get, all, getSettings } = require('./db');
+// These checks are instant (no database calls): a user's sections are loaded with the user
+// (auth.js loadUser) and a story's authors with the story (stories.js loadStory).
+const { cachedSettings } = require('./db');
 
 const ROLES = ['contributor', 'section_editor', 'eic', 'admin'];
 const ROLE_LABELS = { contributor: 'Contributor', section_editor: 'Section editor', eic: 'Editor-in-chief', admin: 'Admin' };
@@ -8,15 +10,15 @@ const atLeast = (user, role) => !!user && rank(user.role) >= rank(role);
 
 function userSectionIds(user) {
   if (!user) return [];
-  if (user._sections) return user._sections;
-  user._sections = all('SELECT section_id FROM user_sections WHERE user_id = ?', user.id).map((r) => r.section_id);
+  if (!user._sections) throw new Error('user sections not loaded');
   return user._sections;
 }
 
 function isOwnStory(user, story) {
   if (!user || !story) return false;
   if (story.created_by === user.id) return true;
-  if (user.person_id && get('SELECT 1 AS x FROM story_authors WHERE story_id = ? AND person_id = ?', story.id, user.person_id)) return true;
+  if (!story.authors) throw new Error('story authors not loaded');
+  if (user.person_id && story.authors.some((a) => a.id === user.person_id)) return true;
   return false;
 }
 
@@ -40,7 +42,7 @@ function canEditStory(user, story) {
 // Publishing, scheduling, unpublishing and requesting changes.
 function canPublish(user, story) {
   if (!user) return false;
-  if (user.role === 'admin' && getSettings().admin_can_publish !== '1') return false;
+  if (user.role === 'admin' && cachedSettings().admin_can_publish !== '1') return false;
   return editsSection(user, story);
 }
 

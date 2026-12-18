@@ -2,7 +2,9 @@
 // Runs inside the server after 3 a.m. each day, or by hand with `npm run backup`. Keeps the last 14.
 const fs = require('node:fs');
 const path = require('node:path');
-const { db, DATA_DIR, UPLOAD_DIR } = require('../src/db');
+const os = require('node:os');
+const { createClient } = require('@libsql/client');
+const { client, LOCAL, ready, DATA_DIR, UPLOAD_DIR } = require('../src/db');
 
 const BACKUP_DIR = process.env.BACKUP_DIR || path.join(DATA_DIR, 'backups');
 const KEEP = parseInt(process.env.BACKUP_KEEP || '14', 10);
@@ -29,13 +31,46 @@ function copyDir(src, dst, prev, stats) {
   }
 }
 
-function runBackup() {
+// A remote (Turso) database can't be copied with VACUUM INTO a local file, so copy it table by table
+// into a new SQLite file: same tables, indexes and rows.
+async function copyRemoteDatabase(file) {
+  const out = createClient({ url: 'file:' + file });
+  try {
+    const objects = (await client.execute("SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_litestream%' AND name NOT LIKE 'libsql_%' ORDER BY type = 'table' DESC")).rows;
+    for (const o of objects.filter((x) => x.type === 'table')) {
+      await out.execute(o.sql);
+      for (let offset = 0; ; offset += 500) {
+        const rs = await client.execute({ sql: `SELECT * FROM "${o.name}" LIMIT 500 OFFSET ${offset}` });
+        if (!rs.rows.length) break;
+        const cols = rs.columns.map((c) => `"${c}"`).join(', ');
+        const marks = rs.columns.map(() => '?').join(', ');
+        await out.batch(rs.rows.map((r) => ({ sql: `INSERT INTO "${o.name}" (${cols}) VALUES (${marks})`, args: rs.columns.map((c) => r[c]) })), 'write');
+        if (rs.rows.length < 500) break;
+      }
+    }
+    for (const o of objects.filter((x) => x.type !== 'table')) await out.execute(o.sql);
+  } finally { out.close(); }
+}
+
+// Returns the backup folder. Locally: into BACKUP_DIR, with uploads, keeping the last 14.
+// With a remote database (Vercel): a one-off folder in the temp directory holding just the
+// database, since uploads live in Vercel Blob; the caller deletes it after use.
+async function runBackup() {
+  await ready();
   const day = new Date().toISOString().slice(0, 10);
+  if (!LOCAL) {
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-'));
+    const named = path.join(dest, day);
+    fs.mkdirSync(named);
+    await copyRemoteDatabase(path.join(named, 'paper.db'));
+    runBackup.last = { copied: 0, linked: 0 };
+    return named;
+  }
   const dest = path.join(BACKUP_DIR, day);
   fs.rmSync(dest, { recursive: true, force: true });
   fs.mkdirSync(dest, { recursive: true });
   const prev = listBackups().filter((d) => d !== day)[0];
-  db.exec(`VACUUM INTO '${path.join(dest, 'paper.db').replace(/'/g, "''")}'`);
+  await client.execute(`VACUUM INTO '${path.join(dest, 'paper.db').replace(/'/g, "''")}'`);
   const stats = { copied: 0, linked: 0 };
   if (fs.existsSync(UPLOAD_DIR)) copyDir(UPLOAD_DIR, path.join(dest, 'uploads'), prev && path.join(BACKUP_DIR, prev, 'uploads'), stats);
   runBackup.last = stats;
@@ -50,10 +85,14 @@ function listBackups() {
   return fs.readdirSync(BACKUP_DIR).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && fs.existsSync(path.join(BACKUP_DIR, d, 'paper.db'))).sort().reverse();
 }
 
-function runIfDue() {
+// Nightly, for a local database only (on Vercel there's no disk to keep backups on).
+let running = false;
+async function runIfDue() {
   const day = new Date().toISOString().slice(0, 10);
-  if (new Date().getHours() >= 3 && !fs.existsSync(path.join(BACKUP_DIR, day))) console.log('Backup written to', runBackup());
+  if (!LOCAL || running || new Date().getHours() < 3 || fs.existsSync(path.join(BACKUP_DIR, day, 'paper.db'))) return;
+  running = true;
+  try { console.log('Backup written to', await runBackup()); } finally { running = false; }
 }
 
-if (require.main === module) console.log('Backup written to', runBackup());
-module.exports = { runBackup, runIfDue, listBackups, BACKUP_DIR };
+if (require.main === module) runBackup().then((d) => console.log('Backup written to', d), (e) => { console.error(e); process.exit(1); });
+module.exports = { runBackup, runIfDue, listBackups, copyRemoteDatabase, BACKUP_DIR };

@@ -1,18 +1,7 @@
 // Puzzles that editors make from the admin: news quiz, word search, mini crossword.
 // Each game stores its content as JSON in games.data. These functions check editor input
 // and build what the public page needs.
-const { db, get, all } = require('./db');
-
-db.exec(`
-CREATE TABLE IF NOT EXISTS games (
-  id INTEGER PRIMARY KEY, type TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', slug TEXT UNIQUE,
-  intro TEXT DEFAULT '', data TEXT NOT NULL DEFAULT '{}', status TEXT NOT NULL DEFAULT 'draft',
-  published_at TEXT, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
-  modified_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-);
-CREATE INDEX IF NOT EXISTS games_status ON games(status, published_at);
-`);
+const { get, all } = require('./db');
 
 const TYPES = {
   quiz: { label: 'News Quiz', blurb: 'How closely did you read this week?' },
@@ -199,12 +188,12 @@ function cleanGame(type, body, existing) {
 
 // What the public page gets. Quiz answers and crossword letters are included, because checking
 // happens in the browser; that's fine for a casual puzzle.
-function publicData(game) {
+async function publicData(game) {
   const d = JSON.parse(game.data || '{}');
   if (game.type === 'quiz') {
     for (const q of d.questions || []) {
       if (q.story_id) {
-        const s = get(`SELECT s.title, s.slug, sec.slug AS section_slug FROM stories s LEFT JOIN sections sec ON sec.id = s.section_id WHERE s.id = ? AND s.status = 'published'`, q.story_id);
+        const s = await get(`SELECT s.title, s.slug, sec.slug AS section_slug FROM stories s LEFT JOIN sections sec ON sec.id = s.section_id WHERE s.id = ? AND s.status = 'published'`, q.story_id);
         q.story = s ? { title: s.title, url: `/${s.section_slug || 'story'}/${s.slug}` } : null;
       }
       delete q.story_id;

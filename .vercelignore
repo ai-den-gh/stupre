@@ -1,0 +1,6 @@
+# Never upload local data (database, uploads, backups) or secrets when deploying from a computer.
+data/
+.env
+.env.*
+node_modules/
+test/

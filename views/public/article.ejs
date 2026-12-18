@@ -33,7 +33,7 @@
       <% if (story.tags.length) { %><div class="tags"><% story.tags.forEach(function (t) { %><a href="/tag/<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div><% } %>
     </div>
     <aside class="sidebar">
-      <% story.authors.forEach(function (a) { const ph = getMedia(a.photo_id); %>
+      <% story.authors.forEach(function (a) { const ph = a.photo; %>
       <section class="sidebar-box author-box">
         <% if (ph) { %><img src="<%= mediaUrl(ph, true) %>" alt="<%= a.name %>"><% } %>
         <div><a href="/author/<%= a.slug %>" class="author-name"><%= a.name %></a><div class="muted"><%= a.title %></div></div>
