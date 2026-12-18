@@ -5,7 +5,7 @@
     <article class="lead <%= lead.is_opinion ? 'is-opinion' : '' %>">
       <% if (lead.image) { %><a href="<%= lead.url %>" class="lead-img"><img src="<%= mediaUrl(lead.image) %>" alt="<%= lead.image.alt %>"></a>
       <% if (creditOf(lead.image)) { %><div class="credit lead-credit"><%= creditOf(lead.image) %></div><% } %><% } %>
-      <a class="kicker" href="/<%= lead.section_slug %>"><%= lead.is_opinion ? 'Opinion' : lead.section_name %></a>
+      <a class="kicker" href="/<%= lead.section_slug %>"<% if (!lead.is_opinion && sectionColor(lead.section_color)) { %> style="color:<%= lead.section_color %>"<% } %>><%= lead.is_opinion ? 'Opinion' : lead.section_name %></a>
       <h1 class="lead-hed"><a href="<%= lead.url %>"><%= lead.title %></a></h1>
       <% if (lead.dek) { %><p class="lead-dek"><%= lead.dek %></p><% } %>
       <div class="meta"><%- include('../partials/byline', { s: lead }) %> <time datetime="<%= lead.published_at %>"><%= fmtDate(lead.published_at) %></time></div>
@@ -23,7 +23,7 @@
   <div class="rows-col">
     <% rows.forEach(function (r) { %>
     <section class="section-row">
-      <h2 class="row-title"><a href="/<%= r.section.slug %>"><%= r.section.name %></a></h2>
+      <h2 class="row-title"<% if (sectionColor(r.section.color)) { %> style="border-top-color:<%= r.section.color %>"<% } %>><a href="/<%= r.section.slug %>"><%= r.section.name %></a></h2>
       <div class="row-cards"><% r.items.forEach(function (s) { %><%- include('../partials/card', { s: s, noDek: true }) %><% }) %></div>
     </section>
     <% }) %>

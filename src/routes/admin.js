@@ -299,6 +299,8 @@ router.post('/settings', requireRole('admin'), upload.single('logo'), async (req
     if (String(b.new_password).length < 5) return res.redirect('/admin/users?error=' + encodeURIComponent('The new password must be at least 5 characters.'));
     if (b.new_password !== b.confirm_password) return res.redirect('/admin/users?error=' + encodeURIComponent('The two new passwords don’t match.'));
     auth.setPassword(b.new_password);
+    // Everyone who signed in with the old password is signed out, except the person changing it.
+    run('DELETE FROM sessions WHERE sid != ?', req.sessionID);
   }
   try { Intl.DateTimeFormat('en-US', { timeZone: getSettings().timezone }); } catch { setSetting('timezone', 'America/New_York'); }
   setSetting('social_links', JSON.stringify(parseLinks(b.social_links)));

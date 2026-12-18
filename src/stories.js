@@ -58,7 +58,7 @@ function recordView(storyId) {
 }
 
 function loadStory(id) {
-  const s = get(`SELECT s.*, sec.name AS section_name, sec.slug AS section_slug FROM stories s LEFT JOIN sections sec ON sec.id = s.section_id WHERE s.id = ?`, id);
+  const s = get(`SELECT s.*, sec.name AS section_name, sec.slug AS section_slug, sec.color AS section_color FROM stories s LEFT JOIN sections sec ON sec.id = s.section_id WHERE s.id = ?`, id);
   if (!s) return null;
   s.authors = authorsOf(s.id);
   s.tags = all('SELECT tag FROM story_tags WHERE story_id = ? ORDER BY tag', s.id).map((r) => r.tag);
@@ -106,7 +106,18 @@ function setStatus(story, to, user, note = '') {
   const base = process.env.BASE_URL || '';
   const site = getSettings().site_name;
   const fresh = loadStory(story.id);
-  if (to === 'changes') {
+  if (to === 'review') {
+    // Tell the editors who can approve it: this section's editors and the editor-in-chief.
+    const editors = all(`SELECT DISTINCT u.email FROM users u LEFT JOIN people p ON p.id = u.person_id
+      WHERE u.active = 1 AND (p.status IS NULL OR p.status != 'alumni') AND u.id IS NOT ?
+        AND (u.role = 'eic' OR (u.role = 'section_editor' AND u.id IN (SELECT user_id FROM user_sections WHERE section_id = ?)))`,
+    user ? user.id : null, fresh.section_id ?? -1);
+    const by = fresh.authors.map((a) => a.name).join(', ') || (user ? user.name || user.email : 'A writer');
+    for (const e of editors) {
+      sendEmail(e.email, `[${site}] Ready for review: ${fresh.title}`,
+        `${by} submitted "${fresh.title}"${fresh.section_name ? ' for ' + fresh.section_name : ''}.\n\nReview it: ${base}/admin/stories/${fresh.id}`);
+    }
+  } else if (to === 'changes') {
     notifyContributors(fresh, `[${site}] Changes requested: ${fresh.title}`,
       `${user ? user.name || user.email : 'An editor'} asked for changes to "${fresh.title}".\n\n${note ? 'Note: ' + note + '\n\n' : ''}Open it: ${base}/admin/stories/${fresh.id}`);
   } else if (to === 'published' && from !== 'published') {

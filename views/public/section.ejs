@@ -1,5 +1,5 @@
 <%- include('../partials/head') %>
-<header class="page-head">
+<header class="page-head"<% if (sectionColor(section.color)) { %> style="border-bottom:3px solid <%= section.color %>"<% } %>>
   <h1><%= section.name %></h1>
   <% if (section.description) { %><p class="page-intro"><%= section.description %></p><% } %>
 </header>

@@ -215,6 +215,36 @@ test('an editor can clear a publish time', async () => {
   assert.strictEqual(q('SELECT publish_at FROM stories WHERE id = ?', id).publish_at, null);
 });
 
+test('submitting a story emails the section editor and the editor-in-chief, not the writer', async () => {
+  const ava = await as('ava@example.edu');
+  const person = q("SELECT person_id FROM users WHERE email = 'ava@example.edu'").person_id;
+  const id = where(await ava.post('/admin/stories/new', {})).split('/').pop();
+  await ava.post(`/admin/stories/${id}`, { ...fields('Story for review email', 'sports', person), action: 'submit' });
+  const to = (who) => q("SELECT COUNT(*) AS n FROM emails WHERE to_email = ? AND subject LIKE '%Ready for review: Story for review email%'", who).n;
+  assert.strictEqual(to('leo@example.edu'), 1, 'sports editor');
+  assert.strictEqual(to('maya@example.edu'), 1, 'editor-in-chief');
+  assert.strictEqual(to('daniel@example.edu'), 0, 'news editor is not bothered');
+  assert.strictEqual(to('ava@example.edu'), 0, 'not the writer');
+});
+
+test('section colors show only when they are readable', async () => {
+  const d = db(); d.prepare("UPDATE sections SET color = '#1d6b3a' WHERE slug = 'sports'").run(); d.prepare("UPDATE sections SET color = '#f5d000' WHERE slug = 'arts'").run(); d.close();
+  const html = await (await fetch(B + '/')).text();
+  assert.match(html, /border-top-color:#1d6b3a/);
+  assert.ok(!html.includes('#f5d000'), 'a yellow too light for white text is not used');
+});
+
+test('changing the password signs everyone else out', async () => {
+  const admin = await as('adviser@example.edu');
+  const maya = await as('maya@example.edu');
+  assert.strictEqual((await maya.get('/admin')).status, 200);
+  const change = (pw) => { const f = new FormData(); f.append('new_password', pw); f.append('confirm_password', pw); return fetch(`${B}/admin/settings?_csrf=${admin.token}`, { method: 'POST', redirect: 'manual', headers: { cookie: admin.cookie }, body: f }); };
+  await change('graduation-2027');
+  assert.match(where(await maya.get('/admin')), /login/, 'Maya has to sign in again');
+  assert.strictEqual((await admin.get('/admin')).status, 200, 'the admin who changed it stays signed in');
+  await change('PLSMS');
+});
+
 // Keep last: it locks out the test address.
 test('ten wrong passwords lock the address out for a while', async () => {
   const v = await as(null);

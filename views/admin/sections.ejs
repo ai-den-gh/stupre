@@ -11,7 +11,7 @@
       <td><input type="hidden" name="id" value="<%= s.id %>"><input type="number" name="nav_order" value="<%= s.nav_order %>" class="narrow" aria-label="Menu order for <%= s.name %>"></td>
       <td><input name="name" value="<%= s.name %>" aria-label="Name"><div class="small muted">/<%= s.slug %> · <%= s.n %> stories</div></td>
       <td><textarea name="description" rows="2" aria-label="Description for <%= s.name %>"><%= s.description %></textarea></td>
-      <td><input type="color" name="color" value="<%= s.color || settings.accent_color %>" aria-label="Color for <%= s.name %>"></td>
+      <td><input type="color" name="color" value="<%= s.color || settings.accent_color %>" aria-label="Color for <%= s.name %>"><% if (s.color && !sectionColor(s.color)) { %><div class="small danger">Too light to read on white. The accent color is used instead.</div><% } %></td>
       <td><select name="pinned_story_id" aria-label="Pinned story for <%= s.name %>"><option value="">None</option><% s.stories.forEach(function (st) { %><option value="<%= st.id %>" <%= s.pinned_story_id === st.id ? 'selected' : '' %>><%= st.title.slice(0, 50) %></option><% }) %></select></td>
       <td><input type="checkbox" name="in_nav" aria-label="Show <%= s.name %> in menu" value="<%= s.id %>" <%= s.in_nav ? 'checked' : '' %>></td>
       <td><% if (!s.n) { %><button name="delete_id" value="<%= s.id %>" class="linklike danger small" data-confirm="Delete this section?">Delete</button><% } %></td>

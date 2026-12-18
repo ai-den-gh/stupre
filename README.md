@@ -8,7 +8,7 @@ The PLSMS Student Press website: a desktop news site with a no-code admin page a
 npm install
 npm run seed   # optional: demo staff, stories, a print issue, one account per role
 npm run dev    # http://localhost:3000, reloads when files change
-npm test       # checks the publishing rules against a throwaway database
+npm test       # checks the publishing rules against a throwaway database (also runs on GitHub on every push)
 ```
 
 Sign in at `/admin/login` with an account's email and the staff password, which starts as **PLSMS**. An admin can change it under Users & site. Seeded accounts (`name@example.edu`): Maya (editor-in-chief), Daniel, Priya and Leo (section editors for News, Opinion and Sports), Ava, Sam and Nora (contributors), and the adviser and web editor (admins). To start over, stop the server and delete `data/`.

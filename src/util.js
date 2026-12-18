@@ -52,6 +52,18 @@ function todayLocal() {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
+// ---------- Colors ----------
+// WCAG contrast ratio of a hex color against white.
+function contrastOnWhite(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return 0;
+  const ch = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const L = 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  return 1.05 / (L + 0.05);
+}
+// A section color that is readable as small text on white (WCAG AA, 4.5:1), or '' to fall back to the accent.
+function sectionColor(hex) { return contrastOnWhite(hex) >= 4.5 ? hex : ''; }
+
 // ---------- Story body blocks ----------
 const INLINE = {
   allowedTags: ['b', 'strong', 'i', 'em', 'u', 'a', 'br', 's', 'sup', 'sub'],
@@ -176,6 +188,7 @@ function sendEmail(to, subject, body) {
 }
 
 module.exports = {
+  contrastOnWhite, sectionColor,
   esc, fmtDate, fmtDateTime, fmtShort, toLocalInput, fromLocalInput, todayLocal,
   cleanInline, plain, parseBlocks, cleanBlocks, blocksToText, renderBlocks, embedHtml,
   mediaUrl, getMedia, creditOf, figure, sendEmail,

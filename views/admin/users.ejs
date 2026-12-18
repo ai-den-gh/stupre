@@ -47,7 +47,7 @@
   <fieldset class="span-all password-box">
     <legend>Staff password</legend>
     <% if (defaultPassword) { %><p class="flash warn">The password is still the starting one. Change it to something longer before the site is public. Anyone who knows it can sign in as any account.</p><% } %>
-    <p class="small muted">Everyone signs in with their own school email and this shared password. Leave these blank to keep the current password.</p>
+    <p class="small muted">Everyone signs in with their own school email and this shared password. Leave these blank to keep the current password. Changing it signs everyone else out, so change it when staff leave.</p>
     <div class="form-grid">
       <label class="field"><span>New password</span><input type="password" name="new_password" autocomplete="new-password" minlength="5"></label>
       <label class="field"><span>New password again</span><input type="password" name="confirm_password" autocomplete="new-password"></label>

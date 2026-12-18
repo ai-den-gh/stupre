@@ -46,6 +46,8 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
   ids.alum = run("INSERT INTO people (name, slug, title, masthead_role, grad_year, status) VALUES ('Jordan Blake', 'jordan-blake', 'Former news editor', 'editor', 2025, 'alumni')").lastInsertRowid;
   run("UPDATE users SET name = 'Web Editor (demo admin)' WHERE email = 'admin@example.edu'");
 
+  // Demo section colors (all dark enough to read on white).
+  for (const [slug, color] of [['sports', '#1d6b3a'], ['arts', '#6b2d8a'], ['features', '#8a4b0f']]) run('UPDATE sections SET color = ? WHERE slug = ?', color, slug);
   const sec = Object.fromEntries(all('SELECT id, slug FROM sections').map((s) => [s.slug, s.id]));
   const p = (t) => ({ id: Math.random().toString(36).slice(2, 10), type: 'paragraph', html: t });
   const lorem = [
