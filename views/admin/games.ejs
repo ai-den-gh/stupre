@@ -1,0 +1,18 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Games</h1>
+<form method="post" action="/admin/games/new" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+  <label class="sr" for="new-type">Game type</label>
+  <select id="new-type" name="type"><% Object.entries(TYPES).forEach(function (t) { %><option value="<%= t[0] %>"><%= t[1].label %></option><% }) %></select>
+  <button class="btn btn-primary">+ New game</button></form></div>
+<p class="muted">Puzzles readers can play on <a href="/games" target="_blank">/games ↗</a>. A news quiz on this week’s stories is a good way to send readers back to them.</p>
+<table class="table"><thead><tr><th>Title</th><th>Type</th><th>Status</th><th>Made by</th><th>Published</th></tr></thead><tbody>
+<% games.forEach(function (g) { %><tr>
+  <td><a class="strong" href="/admin/games/<%= g.id %>"><%= g.title %></a></td>
+  <td><%= TYPES[g.type] ? TYPES[g.type].label : g.type %></td>
+  <td><% if (g.status === 'published') { %><a href="/games/<%= g.slug %>" target="_blank">Live ↗</a><% } else { %>Draft<% } %></td>
+  <td class="small"><%= g.author || '' %></td>
+  <td class="small muted"><%= g.published_at ? fmtDateTime(g.published_at) : '' %></td>
+</tr><% }) %>
+<% if (!games.length) { %><tr><td colspan="5" class="muted">No games yet. Pick a type above and press New game.</td></tr><% } %>
+</tbody></table>
+<%- include('_foot') %>

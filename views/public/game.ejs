@@ -1,0 +1,25 @@
+<%- include('../partials/head') %>
+<article class="game-page">
+  <header class="game-head">
+    <p class="kicker"><a href="/games">Games</a> · <%= TYPES[game.type].label %></p>
+    <h1><%= game.title %></h1>
+    <p class="game-intro"><%= game.intro || TYPES[game.type].blurb %></p>
+    <p class="muted small"><%= fmtDate(game.published_at) %></p>
+  </header>
+  <div id="game" class="game game-<%= game.type %>" data-type="<%= game.type %>" data-key="<%= game.slug %>">
+    <noscript><p class="empty">This game needs JavaScript turned on.</p></noscript>
+  </div>
+  <script type="application/json" id="game-data"><%- JSON.stringify(play).replace(/</g, '\\u003c') %></script>
+  <script src="/static/js/games.js" defer></script>
+  <% if (more.length) { %>
+  <section class="more-games">
+    <h2 class="box-title">More games</h2>
+    <div class="game-list">
+    <% more.forEach(function (g) { %>
+      <a class="game-tile game-<%= g.type %>" href="/games/<%= g.slug %>"><span class="game-kind"><%= TYPES[g.type].label %></span><span class="game-title"><%= g.title %></span></a>
+    <% }) %>
+    </div>
+  </section>
+  <% } %>
+</article>
+<%- include('../partials/foot') %>

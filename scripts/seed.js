@@ -128,5 +128,6 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
   S.saveLayout('published', layout, null);
   run("INSERT INTO tips (name, email, message, type) VALUES ('', '', 'The vending machines by the gym have been broken for three weeks.', 'tip')");
   run("INSERT INTO tips (name, email, message, type) VALUES ('A parent', 'parent@example.com', 'Thank you for the coverage of the board meeting. I would like to respond to the editorial…', 'letter')");
+  require('./seed-games').seedGames();
   console.log('Seeded demo content. Sign in at /admin with any demo account.');
 })();

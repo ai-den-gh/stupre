@@ -21,6 +21,7 @@ router.use((req, res, next) => {
 });
 
 router.use(storiesRouter);
+router.use(require('./admin-games'));
 
 // ---------- Dashboard ----------
 router.get('/', requireUser, (req, res) => {
@@ -157,7 +158,7 @@ router.post('/sections', requireRole('eic'), (req, res) => {
   }
   res.redirect('/admin/sections');
 });
-const RESERVED = ['admin', 'search', 'tag', 'multimedia', 'print', 'staff', 'author', 'newsletter', 'static', 'uploads', 'story', 'contact'];
+const RESERVED = ['admin', 'search', 'tag', 'multimedia', 'print', 'staff', 'author', 'newsletter', 'static', 'uploads', 'story', 'contact', 'games'];
 
 // ---------- Print issues ----------
 router.get('/print', requireRole('eic'), (req, res) => {

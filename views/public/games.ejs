@@ -1,0 +1,17 @@
+<%- include('../partials/head') %>
+<header class="page-head">
+  <h1>Games</h1>
+  <p class="page-intro">Quizzes and puzzles made by our staff. New ones go up through the year.</p>
+</header>
+<% if (!games.length) { %><p class="empty">No games yet. Check back soon.</p><% } %>
+<div class="game-list">
+<% games.forEach(function (g) { %>
+  <a class="game-tile game-<%= g.type %>" href="/games/<%= g.slug %>">
+    <span class="game-kind"><%= TYPES[g.type].label %></span>
+    <span class="game-title"><%= g.title %></span>
+    <span class="game-date"><%= fmtDate(g.published_at) %></span>
+  </a>
+<% }) %>
+</div>
+<%- include('../partials/pager') %>
+<%- include('../partials/foot') %>

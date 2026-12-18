@@ -2,6 +2,7 @@
 //  - wordpressXml(): a WordPress (WXR 1.2) file for WordPress's Tools → Import → WordPress
 //  - fullJson(): everything as JSON, for any other tool
 const { all, getSettings, slugify } = require('./db');
+require('./games'); // makes sure the games table exists
 const S = require('./stories');
 const U = require('./util');
 
@@ -85,6 +86,7 @@ function fullJson(base) {
     stories, media,
     pages: all('SELECT title, slug, body, updated_at FROM pages').map((p) => ({ ...p, body: U.parseBlocks(p.body), html: U.renderBlocks(p.body) })),
     print_issues: all('SELECT volume, number, date, cover_id, pdf_id FROM print_issues ORDER BY date'),
+    games: all("SELECT type, title, slug, intro, data, published_at FROM games WHERE status = 'published' ORDER BY published_at").map((g) => ({ ...g, data: JSON.parse(g.data) })),
   };
 }
 

@@ -81,6 +81,7 @@ Home
 ├── Features ─────── story pages
 ├── Multimedia (photo galleries, video)
 ├── Print archive (issue PDFs)
+├── Games (news quiz, word search, mini crossword)
 ├── Staff ────────── author pages
 ├── About
 ├── Contact / Send a tip or letter
@@ -164,7 +165,7 @@ Editors decide what goes where on the homepage, so it isn't just sorted by date.
 
 ### Other pages
 
-About, Contact, Corrections policy, Submit a tip or letter (form), Print archive (a grid of issue covers that link to PDFs), Search results, 404.
+About, Contact, Corrections policy, Submit a tip or letter (form), Print archive (a grid of issue covers that link to PDFs), Games (staff-made puzzles: a news quiz on recent stories, a word search and a mini crossword; progress is saved in the reader's browser, and the homepage sidebar links the latest three), Search results, 404.
 
 ## Visual design direction
 
@@ -211,6 +212,7 @@ The admin page is at `/admin` and needs a school Google sign-in. From there, sta
 | Pages | About, Contact, Corrections policy and other fixed pages | Editor-in-chief |
 | Staff | Staff profiles shown on the masthead and author pages | Editor-in-chief |
 | Inbox | Tips and letters to the editor sent in through the site | Editors |
+| Games | News quizzes, word searches and mini crosswords: write, preview, publish, unpublish. A puzzle with mistakes can be saved as a draft but not published | Editors |
 | Users and settings | Accounts, roles, site name, logo, footer, social links, navigation menu | Admin |
 
 ### Story editor
@@ -299,10 +301,11 @@ There are four phases. Dates aren't set yet.
 
 ## Open questions
 
-- [ ] What are the paper's name, domain and school accent color?
-- [ ] Which sections does the paper run?
-- [ ] Should readers be able to comment? If so, who moderates?
-- [ ] Can the faculty adviser publish, or only advise?
+- [x] What are the paper's name, domain and school accent color? **PLSMS Student Press**; accent stays dark red (#9b1c1c). Domain still to be chosen.
+- [x] Which sections does the paper run? **News, Opinion, Sports, Arts & Culture, Features.**
+- [x] Should readers be able to comment? **No.** Readers send letters to the editor through the contact form instead.
+- [ ] Can the faculty adviser publish, or only advise? (Off by default; a setting under Users & site.)
+- [x] How do staff sign in? **Their email plus one shared staff password** (starts as PLSMS; change it under Users & site).
 - [ ] Is there an existing site or archive of old stories to move over?
 - [ ] Who will run the site after the current web editor graduates?
 - [ ] Does the school require approval or have policies the site must follow before launch?

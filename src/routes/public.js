@@ -1,6 +1,7 @@
 const express = require('express');
 const { get, all, run, getSettings } = require('../db');
 const S = require('../stories');
+const G = require('../games');
 const { getMedia, renderBlocks, plain, sendEmail } = require('../util');
 
 const router = express.Router();
@@ -38,8 +39,8 @@ router.get('/:slug/feed.xml', (req, res, next) => {
 
 router.get('/sitemap.xml', (req, res) => {
   const b = base(req);
-  const urls = ['/', '/staff', '/print', '/multimedia']
-    .concat(all('SELECT slug FROM sections').map((r) => '/' + r.slug), all('SELECT slug FROM pages').map((r) => '/' + r.slug))
+  const urls = ['/', '/staff', '/print', '/multimedia', '/games']
+    .concat(all("SELECT slug FROM games WHERE status = 'published'").map((r) => '/games/' + r.slug), all('SELECT slug FROM sections').map((r) => '/' + r.slug), all('SELECT slug FROM pages').map((r) => '/' + r.slug))
     .map((u) => `<url><loc>${b}${u}</loc></url>`);
   for (const s of all(`SELECT s.slug, COALESCE(sec.slug, 'story') AS sec, COALESCE(s.updated_at, s.published_at) AS mod FROM stories s LEFT JOIN sections sec ON sec.id = s.section_id WHERE s.status = 'published' ORDER BY s.published_at DESC LIMIT 5000`)) {
     urls.push(`<url><loc>${b}/${xml(s.sec)}/${xml(s.slug)}</loc><lastmod>${s.mod}</lastmod></url>`);
@@ -67,6 +68,7 @@ router.get('/', (req, res) => {
   res.render('public/home', {
     lead, top, rows,
     mostRead: S.mostRead({ limit: 5 }),
+    games: G.latestGames(3), TYPES_LABELS: Object.fromEntries(Object.entries(G.TYPES).map(([k, v]) => [k, v.label])),
     issue: latestIssue(),
     multimedia: S.cards("s.format IN ('gallery','video')", [], { limit: 4 }),
   });
@@ -158,6 +160,19 @@ router.post('/contact', rateLimit, (req, res) => {
     sendEmail(u.email, `[${site}] New ${kind}`, `A new ${kind} arrived through the website.\n\nRead it in the inbox: ${process.env.BASE_URL || ''}/admin/inbox`);
   }
   res.render('public/message', { title: 'Thank you', heading: 'Thank you', message: 'Your message went to our editors. If you left an email, we may be in touch.' });
+});
+
+// Games: puzzles made by staff in the admin.
+router.get('/games', (req, res) => {
+  const total = get("SELECT COUNT(*) AS n FROM games WHERE status = 'published'").n;
+  const p = pager(req, total);
+  res.render('public/games', { title: 'Games', description: 'Quizzes and puzzles from our staff.', games: G.latestGames(PER_PAGE, p.offset), TYPES: G.TYPES, pager: p });
+});
+router.get('/games/:slug', (req, res, next) => {
+  const game = get("SELECT * FROM games WHERE slug = ? AND status = 'published'", req.params.slug);
+  if (!game) return next();
+  const more = all("SELECT * FROM games WHERE status = 'published' AND id != ? ORDER BY published_at DESC LIMIT 3", game.id);
+  res.render('public/game', { title: game.title, description: game.intro || G.TYPES[game.type].blurb, game, play: G.publicData(game), TYPES: G.TYPES, more });
 });
 
 // /:slug is a section or a fixed page.

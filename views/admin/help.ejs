@@ -78,6 +78,16 @@
 </ul>
 </section>
 
+<section id="games" class="<%= atLeast(user, 'section_editor') ? '' : 'not-mine' %>">
+<h2>7. Games <% if (atLeast(user, 'section_editor')) { %><span class="you">you</span><% } %></h2>
+<ul>
+  <li>Under <strong>Games</strong>, pick a type and press <strong>New game</strong>. Save drafts as often as you like; <strong>Publish</strong> only works once the puzzle is complete.</li>
+  <li><strong>News quiz</strong>: up to 10 questions on recent stories. Mark the right answer with the round button and link the story, so readers who miss it can go read it.</li>
+  <li><strong>Word search</strong>: type 3–20 words, one per line. The grid is made for you; <strong>Shuffle the layout</strong> if you don’t like it.</li>
+  <li><strong>Mini crossword</strong>: type the answer grid with <code>#</code> for black squares, press <strong>Save draft</strong>, then write a clue for each word. Have someone else solve it before you publish.</li>
+</ul>
+</section>
+
 <section id="trouble">
 <h2>If something goes wrong</h2>
 <ul>

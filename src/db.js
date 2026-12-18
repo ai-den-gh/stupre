@@ -141,7 +141,7 @@ const DEFAULT_SETTINGS = {
   logo_id: '',
   footer_text: '',
   social_links: JSON.stringify([]),
-  nav_extra: JSON.stringify([{ label: 'Multimedia', url: '/multimedia' }, { label: 'Print', url: '/print' }]),
+  nav_extra: JSON.stringify([{ label: 'Multimedia', url: '/multimedia' }, { label: 'Print', url: '/print' }, { label: 'Games', url: '/games' }]),
   admin_can_publish: '0',
   allowed_domain: '',
 };

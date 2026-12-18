@@ -39,6 +39,13 @@
       </a>
     </section>
     <% } %>
+    <% if (games.length) { %>
+    <section class="sidebar-box play-box">
+      <h2 class="box-title">Play</h2>
+      <ul><% games.forEach(function (g) { %><li><a href="/games/<%= g.slug %>"><span class="game-kind"><%= TYPES_LABELS[g.type] %></span><%= g.title %></a></li><% }) %></ul>
+      <a class="more-link" href="/games">All games →</a>
+    </section>
+    <% } %>
     <%- include('../partials/newsletter-box') %>
   </aside>
 </div>

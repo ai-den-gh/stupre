@@ -53,7 +53,7 @@ const fields = (title, sectionSlug, personId) => ({
 });
 
 test('public pages load', async () => {
-  for (const u of ['/', '/news', '/opinion', '/staff', '/print', '/multimedia', '/search?q=board', '/about', '/contact', '/feed.xml', '/sitemap.xml']) {
+  for (const u of ['/', '/news', '/opinion', '/staff', '/print', '/multimedia', '/search?q=board', '/about', '/contact', '/feed.xml', '/sitemap.xml', '/games']) {
     assert.strictEqual((await fetch(B + u)).status, 200, u);
   }
   assert.strictEqual((await fetch(B + '/no-such-page')).status, 404);
@@ -318,6 +318,58 @@ test('an admin can remove a newsletter subscriber', async () => {
   assert.match(where(await admin.post('/admin/newsletter/remove', { email: 'Reader@Example.com' })), /saved=unsubscribed/, 'case does not matter');
   assert.strictEqual(q("SELECT COUNT(*) AS n FROM newsletter WHERE email = 'reader@example.com'").n, 0);
   assert.match(where(await admin.post('/admin/newsletter/remove', { email: 'nobody@example.com' })), /error=/);
+});
+
+test('games: editors make puzzles, readers play them, broken puzzles never go live', async () => {
+  const G = require('../src/games');
+  // Builders: every hidden word is really in the grid, crossword numbering follows the grid.
+  const ws = G.buildWordSearch(['headline', 'byline', 'scoop', 'quote'], 10, { hard: true, seed: 42 });
+  assert.deepStrictEqual(ws.errors, []);
+  for (const p of ws.data.placements) {
+    const got = [...p.word].map((_, k) => ws.data.rows[p.r + p.dr * k][p.c + p.dc * k]).join('');
+    assert.strictEqual(got, p.word);
+  }
+  assert.deepStrictEqual(G.buildWordSearch(['headline', 'byline', 'scoop'], 10, { seed: 42 }).data.rows,
+    G.buildWordSearch(['scoop', 'headline', 'byline'], 10, { seed: 42 }).data.rows, 'same words and seed give the same grid');
+  assert.match(G.buildWordSearch(['newspapers', 'ab', 'cd'], 8).errors.join(' '), /three words|longer than the grid/);
+  const xw = G.parseCrosswordGrid('ADORE\nR#T#S\nGATES\nU#E#A\nEARLY');
+  assert.deepStrictEqual(xw.errors, []);
+  assert.deepStrictEqual(xw.across.map((e) => e.num + e.answer), ['1ADORE', '4GATES', '5EARLY']);
+  assert.deepStrictEqual(xw.down.map((e) => e.num + e.answer), ['1ARGUE', '2OTTER', '3ESSAY']);
+  assert.match(G.parseCrosswordGrid('CAT\nA##\nB#X').errors.join(' '), /row 3, column 3 isn’t part of any word/);
+  assert.match(G.parseCrosswordGrid('CAT\n###\nDOG').errors.join(' '), /both across and down/);
+
+  // Demo games are live, and the nav and homepage link to them.
+  const home = await (await fetch(B + '/')).text();
+  assert.match(home, /href="\/games"/);
+  assert.match(home, /class="sidebar-box play-box"/);
+  const slug = q("SELECT slug FROM games WHERE type = 'crossword' AND status = 'published'").slug;
+  const page = await (await fetch(B + '/games/' + slug)).text();
+  assert.match(page, /id="game-data"/);
+  assert.doesNotMatch(page, /"gridText"|"seed"/, 'the public page gets only what it needs');
+
+  // Contributors can't manage games; section editors can.
+  const ava = await as('ava@example.edu');
+  assert.strictEqual((await ava.get('/admin/games')).status, 403);
+  const daniel = await as('daniel@example.edu');
+  const id = /\/admin\/games\/(\d+)/.exec(where(await daniel.post('/admin/games/new', { type: 'crossword' })))[1];
+  // An unfinished puzzle saves as a draft but can't be published; drafts aren't public.
+  let r = await daniel.post(`/admin/games/${id}`, { action: 'publish', title: 'Mini Crossword: Test', grid: 'CAT\nA#O\nBEE' });
+  assert.match(await r.text(), /Write clues for/);
+  assert.strictEqual(q('SELECT status FROM games WHERE id = ?', id).status, 'draft');
+  const clues = { clue_across_1: 'Pet', clue_across_3: 'Buzzer', clue_down_1: 'Taxi', clue_down_2: 'Toe ___' };
+  r = await daniel.post(`/admin/games/${id}`, { action: 'publish', title: 'Mini Crossword: Test', grid: 'CAT\nA#O\nBEE', ...clues });
+  assert.match(where(r), /saved=1/);
+  const g = q('SELECT * FROM games WHERE id = ?', id);
+  assert.strictEqual(g.status, 'published');
+  assert.strictEqual((await fetch(B + '/games/' + g.slug)).status, 200);
+  // Saving a broken grid over a live puzzle is refused; the live one is unchanged.
+  r = await daniel.post(`/admin/games/${id}`, { action: 'save', title: 'Mini Crossword: Test', grid: 'CA' });
+  assert.match(await r.text(), /live puzzle would break/);
+  assert.strictEqual(q('SELECT data FROM games WHERE id = ?', id).data, g.data);
+  // Unpublishing takes it off the site.
+  await daniel.post(`/admin/games/${id}`, { action: 'unpublish', title: 'Mini Crossword: Test', grid: 'CAT\nA#O\nBEE', ...clues });
+  assert.strictEqual((await fetch(B + '/games/' + g.slug)).status, 404);
 });
 
 // Keep last: it locks out the test address.

@@ -1,0 +1,96 @@
+<%- include('_head') %>
+<% const live = game.status === 'published'; const label = TYPES[game.type].label; %>
+<div class="page-top"><h1><%= game.title %></h1><a href="/admin/games">← Games</a></div>
+<% if (saved) { %><p class="flash ok">Saved.<% if (live) { %> <a href="/games/<%= game.slug %>" target="_blank">See it live ↗</a><% } %></p><% } %>
+<% if (errors.length) { %><div class="flash error" role="alert"><p><%= errors[0] %></p><% if (errors.length > 1) { %><ul><% errors.slice(1).forEach(function (e) { %><li><%= e %></li><% }) %></ul><% } %></div><% } %>
+<form method="post" class="game-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <p class="small muted"><%= label %> · <%= live ? 'Live on the site' : 'Draft: readers can’t see it yet' %></p>
+  <div class="form-grid">
+    <label class="field span-all"><span>Title</span><input name="title" value="<%= game.title %>" required maxlength="200"></label>
+    <label class="field span-all"><span>Intro <small class="muted">(optional, shown above the puzzle)</small></span><input name="intro" value="<%= game.intro %>" maxlength="500"></label>
+  </div>
+
+<% if (game.type === 'quiz') { const qs = d.questions || []; %>
+  <h2>Questions</h2>
+  <p class="small muted">Up to 10 questions with 2–4 answers each. Pick the right answer with the round button. Leave unused questions blank.</p>
+  <% for (let i = 0; i < 10; i++) { const q = qs[i] || { q: '', options: [], answer: 0, explain: '', story_id: null }; %>
+  <fieldset class="quiz-q<%= i >= Math.max(qs.length + 1, 3) ? ' quiz-extra' : '' %>">
+    <legend>Question <%= i + 1 %></legend>
+    <label class="field"><span>Question</span><input name="q_<%= i %>" value="<%= q.q %>" maxlength="300"></label>
+    <div class="quiz-opts">
+    <% for (let j = 0; j < 4; j++) { %>
+      <div class="quiz-opt">
+        <input type="radio" name="ans_<%= i %>" value="<%= j %>" id="ans_<%= i %>_<%= j %>" <%= q.answer === j && q.q ? 'checked' : '' %> aria-label="Answer <%= j + 1 %> is correct">
+        <label class="sr" for="opt_<%= i %>_<%= j %>">Answer <%= j + 1 %></label>
+        <input id="opt_<%= i %>_<%= j %>" name="opt_<%= i %>_<%= j %>" value="<%= q.options[j] || '' %>" placeholder="Answer <%= j + 1 %>" maxlength="200">
+      </div>
+    <% } %>
+    </div>
+    <div class="form-grid">
+      <label class="field span-2"><span>Explanation <small class="muted">(shown after answering)</small></span><input name="exp_<%= i %>" value="<%= q.explain %>" maxlength="500"></label>
+      <label class="field"><span>Related story</span><select name="story_<%= i %>"><option value="">None</option><% stories.forEach(function (s) { %><option value="<%= s.id %>" <%= q.story_id === s.id ? 'selected' : '' %>><%= s.title %></option><% }) %></select></label>
+    </div>
+  </fieldset>
+  <% } %>
+  <button type="button" class="btn btn-small" id="more-questions" hidden>+ Show more questions</button>
+<% } %>
+
+<% if (game.type === 'wordsearch') { const wordsText = d.wordsText != null ? d.wordsText : (d.words || []).join('\n'); %>
+  <h2>Words</h2>
+  <div class="form-grid">
+    <label class="field"><span>Words to hide <small class="muted">(one per line, 3–20 words)</small></span><textarea name="words" rows="12"><%= wordsText %></textarea></label>
+    <div>
+      <label class="field"><span>Grid size</span><select name="size"><% [8, 10, 12, 14, 15].forEach(function (n) { %><option value="<%= n %>" <%= (d.size || 12) === n ? 'selected' : '' %>><%= n %> × <%= n %></option><% }) %></select></label>
+      <label class="check"><input type="checkbox" name="hard" value="1" <%= d.hard ? 'checked' : '' %>> Harder: words can also run backwards</label>
+      <p class="small muted">Spaces and punctuation are dropped, so “Mr. Ortiz” becomes ORTIZ… or MRORTIZ. Theme the words around a story or a school event.</p>
+    </div>
+    <% if (d.rows) { %>
+    <div>
+      <p class="field"><span>Preview</span></p>
+      <div class="ws-preview" aria-label="Word search preview"><% d.rows.forEach(function (r) { %><div><%= r.split('').join(' ') %></div><% }) %></div>
+      <button name="action" value="reshuffle" class="btn btn-small">Shuffle the layout</button>
+    </div>
+    <% } %>
+  </div>
+<% } %>
+
+<% if (game.type === 'crossword') {
+     const parsed = xw;
+     const clueFor = function (dir, e) { const fromSaved = (d[dir] || []).find(function (x) { return x.num === e.num && x.answer === e.answer; }); return (d.clues && d.clues[dir] && d.clues[dir][e.num]) || (fromSaved ? fromSaved.clue : ''); }; %>
+  <h2>Grid</h2>
+  <div class="form-grid">
+    <label class="field"><span>Answer grid</span>
+      <textarea name="grid" rows="7" class="mono" spellcheck="false" placeholder="CAT#S&#10;ARENA&#10;BEDEW"><%= d.gridText || '' %></textarea>
+      <small class="muted">One row per line, letters for answers, <code>#</code> for black squares. 3 to 9 squares wide. Square numbers are added for you.</small></label>
+    <div class="span-2">
+      <% if (parsed.errors.length || !d.gridText) { %>
+        <p class="muted small">Type the grid, then press <strong>Save draft</strong> to get a clue box for each word.</p>
+      <% } else { %>
+      <div class="xw-clue-cols">
+        <% [['across', 'Across'], ['down', 'Down']].forEach(function (dir) { %>
+        <div><h3><%= dir[1] %></h3>
+          <% parsed[dir[0]].forEach(function (e) { %>
+          <label class="field"><span><%= e.num %>. <span class="mono"><%= e.answer %></span></span><input name="clue_<%= dir[0] %>_<%= e.num %>" value="<%= clueFor(dir[0], e) %>" maxlength="200"></label>
+          <% }) %>
+        </div>
+        <% }) %>
+      </div>
+      <% } %>
+    </div>
+  </div>
+<% } %>
+
+  <div class="game-actions">
+    <% if (live) { %>
+      <button name="action" value="save" class="btn btn-primary">Update live game</button>
+      <button name="action" value="unpublish" class="btn" data-confirm="Take this game off the site? It stays here as a draft.">Unpublish</button>
+    <% } else { %>
+      <button name="action" value="save" class="btn">Save draft</button>
+      <button name="action" value="publish" class="btn btn-primary">Publish</button>
+    <% } %>
+    <button name="action" value="delete" class="linklike danger small" formnovalidate data-confirm="Delete this game for good?">Delete</button>
+  </div>
+</form>
+<script src="/static/js/game-edit.js"></script>
+<%- include('_foot') %>
