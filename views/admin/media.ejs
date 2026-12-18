@@ -14,8 +14,8 @@
   </form>
 </details>
 <form class="filters" method="get">
-  <input type="search" name="q" value="<%= q %>" placeholder="Search">
-  <select name="type"><option value="">All types</option><option value="image" <%= type === 'image' ? 'selected' : '' %>>Images</option><option value="video" <%= type === 'video' ? 'selected' : '' %>>Video</option><option value="pdf" <%= type === 'pdf' ? 'selected' : '' %>>PDFs</option></select>
+  <input type="search" name="q" value="<%= q %>" placeholder="Search" aria-label="Search media">
+  <select name="type" aria-label="Type"><option value="">All types</option><option value="image" <%= type === 'image' ? 'selected' : '' %>>Images</option><option value="video" <%= type === 'video' ? 'selected' : '' %>>Video</option><option value="pdf" <%= type === 'pdf' ? 'selected' : '' %>>PDFs</option></select>
   <button class="btn">Filter</button>
 </form>
 <div class="media-grid">

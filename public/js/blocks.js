@@ -19,7 +19,7 @@
     return new Promise((resolve) => {
       const chosen = new Map();
       const grid = h('div', { class: 'picker-grid' });
-      const search = h('input', { type: 'search', placeholder: 'Search alt text, captions, file names' });
+      const search = h('input', { type: 'search', placeholder: 'Search alt text, captions, file names', 'aria-label': 'Search media' });
       const status = h('p', { class: 'small muted' });
       const close = (val) => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(val); };
       const onKey = (e) => { if (e.key === 'Escape') close(null); };
@@ -44,7 +44,7 @@
       const file = h('input', { type: 'file', accept: type === 'image' ? 'image/*' : type === 'video' ? 'video/*' : '.pdf,application/pdf', required: true });
       const alt = h('input', { placeholder: 'Alt text: describe the image (required)' });
       const caption = h('input', { placeholder: 'Caption' });
-      const credit = h('select', {}, h('option', { value: '' }, 'Photo credit (staff)…'), ...people.map((p) => h('option', { value: p.id }, p.name)));
+      const credit = h('select', { 'aria-label': 'Photo credit' }, h('option', { value: '' }, 'Photo credit (staff)…'), ...people.map((p) => h('option', { value: p.id }, p.name)));
       const creditText = h('input', { placeholder: 'or credit someone else' });
       const up = h('button', { type: 'button', class: 'btn btn-primary btn-small' }, 'Upload');
       up.onclick = async () => {
@@ -126,7 +126,7 @@
       let body;
       switch (b.type) {
         case 'paragraph': {
-          body = h('div', { class: 'b-p', contenteditable: readOnly ? 'false' : 'true', 'data-placeholder': 'Write…' });
+          body = h('div', { class: 'b-p', contenteditable: readOnly ? 'false' : 'true', 'data-placeholder': 'Write…', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Paragraph' });
           body.innerHTML = b.html || '';
           body.addEventListener('input', changed);
           body.addEventListener('keydown', (e) => onParaKey(e, el, body));
@@ -134,9 +134,9 @@
           break;
         }
         case 'heading': {
-          const lvl = h('select', { disabled: readOnly, onchange: changed }, h('option', { value: '2' }, 'H2'), h('option', { value: '3' }, 'H3'));
+          const lvl = h('select', { disabled: readOnly, onchange: changed, 'aria-label': 'Heading level' }, h('option', { value: '2' }, 'H2'), h('option', { value: '3' }, 'H3'));
           lvl.value = String(b.level || 2);
-          const inp = h('input', { class: 'b-h', value: b.text || '', placeholder: 'Subheading', readonly: readOnly, oninput: changed });
+          const inp = h('input', { class: 'b-h', value: b.text || '', placeholder: 'Subheading', 'aria-label': 'Subheading', readonly: readOnly, oninput: changed });
           inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); insertAfter(el, newBlock('paragraph'), true); } });
           body = h('div', { class: 'b-row' }, lvl, inp);
           break;

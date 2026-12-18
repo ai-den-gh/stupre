@@ -4,10 +4,10 @@
   <form method="post" action="/admin/stories/new"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-primary">+ New story</button></form>
 </div>
 <form class="filters" method="get">
-  <input type="search" name="q" value="<%= f.q %>" placeholder="Search headlines">
-  <select name="status"><option value="">All statuses</option><% Object.keys(STATUS_LABELS).forEach(function (k) { %><option value="<%= k %>" <%= f.status === k ? 'selected' : '' %>><%= STATUS_LABELS[k] %></option><% }) %></select>
-  <select name="section"><option value="">All sections</option><% sections.forEach(function (s) { %><option value="<%= s.id %>" <%= String(f.section) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% }) %></select>
-  <% if (atLeast(user, 'section_editor')) { %><select name="author"><option value="">All authors</option><% people.forEach(function (p) { %><option value="<%= p.id %>" <%= String(f.author) === String(p.id) ? 'selected' : '' %>><%= p.name %></option><% }) %></select><% } %>
+  <input type="search" name="q" value="<%= f.q %>" placeholder="Search headlines" aria-label="Search headlines">
+  <select name="status" aria-label="Status"><option value="">All statuses</option><% Object.keys(STATUS_LABELS).forEach(function (k) { %><option value="<%= k %>" <%= f.status === k ? 'selected' : '' %>><%= STATUS_LABELS[k] %></option><% }) %></select>
+  <select name="section" aria-label="Section"><option value="">All sections</option><% sections.forEach(function (s) { %><option value="<%= s.id %>" <%= String(f.section) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% }) %></select>
+  <% if (atLeast(user, 'section_editor')) { %><select name="author" aria-label="Author"><option value="">All authors</option><% people.forEach(function (p) { %><option value="<%= p.id %>" <%= String(f.author) === String(p.id) ? 'selected' : '' %>><%= p.name %></option><% }) %></select><% } %>
   <button class="btn">Filter</button> <a href="/admin/stories" class="muted">Clear</a>
 </form>
 <table class="table">

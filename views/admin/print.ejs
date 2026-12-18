@@ -19,8 +19,8 @@
     <td colspan="3">
       <form method="post" action="/admin/print?_csrf=<%= csrf %>" enctype="multipart/form-data" class="inline-form">
         <input type="hidden" name="id" value="<%= i.id %>">
-        Vol. <input type="number" name="volume" value="<%= i.volume %>" class="narrow"> No. <input type="number" name="number" value="<%= i.number %>" class="narrow">
-        <input type="date" name="date" value="<%= i.date %>">
+        <label>Vol. <input type="number" name="volume" value="<%= i.volume %>" class="narrow"></label> <label>No. <input type="number" name="number" value="<%= i.number %>" class="narrow"></label>
+        <input type="date" name="date" value="<%= i.date %>" aria-label="Issue date">
         <% if (i.pdf) { %><a href="<%= mediaUrl(i.pdf) %>" target="_blank">PDF ↗</a><% } %>
         <label class="small">Replace PDF <input type="file" name="pdf" accept="application/pdf"></label>
         <label class="small">Replace cover <input type="file" name="cover" accept="image/*"></label>

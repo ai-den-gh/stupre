@@ -10,10 +10,10 @@
   <% users.forEach(function (u) { const mine = u.sections.map(function (s) { return s.id; }); %>
   <tr class="<%= u.active && u.person_status !== 'alumni' ? '' : 'dim' %>"><% const f = 'u' + u.id; %>
     <td><%= u.email %><% if (u.person_status === 'alumni') { %> <span class="pill">Alumni: no access</span><% } %></td>
-    <td><select name="role" form="<%= f %>"><% Object.keys(ROLE_LABELS).forEach(function (r) { %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= ROLE_LABELS[r] %></option><% }) %></select></td>
-    <td><select name="person_id" form="<%= f %>"><option value="">—</option><% people.forEach(function (p) { %><option value="<%= p.id %>" <%= u.person_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select></td>
+    <td><select name="role" form="<%= f %>" aria-label="Role for <%= u.email %>"><% Object.keys(ROLE_LABELS).forEach(function (r) { %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= ROLE_LABELS[r] %></option><% }) %></select></td>
+    <td><select name="person_id" form="<%= f %>" aria-label="Staff profile for <%= u.email %>"><option value="">—</option><% people.forEach(function (p) { %><option value="<%= p.id %>" <%= u.person_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select></td>
     <td class="checks"><% sections.forEach(function (s) { %><label><input type="checkbox" name="sections" form="<%= f %>" value="<%= s.id %>" <%= mine.includes(s.id) ? 'checked' : '' %>> <%= s.name %></label><% }) %></td>
-    <td><input type="checkbox" name="active" form="<%= f %>" value="1" <%= u.active ? 'checked' : '' %>></td>
+    <td><input type="checkbox" name="active" form="<%= f %>" aria-label="<%= u.email %> active" value="1" <%= u.active ? 'checked' : '' %>></td>
     <td class="small muted"><%= u.last_login ? fmtDateTime(u.last_login) : 'Never' %></td>
     <td><form method="post" action="/admin/users" id="<%= f %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="<%= u.id %>"><button class="btn btn-small">Save</button></form></td>
   </tr>

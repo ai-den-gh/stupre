@@ -15,7 +15,7 @@
     <p><strong>Development sign-in.</strong> Google sign-in isn’t set up (see README), so you can pick any account. This is turned off in production.</p>
     <form method="post" action="/admin/login/dev">
       <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="next" value="<%= next %>">
-      <select name="user_id"><% users.forEach(function (u) { %><option value="<%= u.id %>"><%= u.name || u.email %> (<%= ROLE_LABELS[u.role] %>)</option><% }) %></select>
+      <select name="user_id" aria-label="Account to sign in as"><% users.forEach(function (u) { %><option value="<%= u.id %>"><%= u.name || u.email %> (<%= ROLE_LABELS[u.role] %>)</option><% }) %></select>
       <button class="btn btn-primary">Sign in</button>
     </form>
   </div>

@@ -57,7 +57,7 @@
     <section class="side-box">
       <div class="field"><span>Authors</span>
         <div id="authors" class="chips"><% story.authors.forEach(function (a) { %><span class="chip" data-id="<%= a.id %>"><%= a.name %><input type="hidden" name="authors[]" value="<%= a.id %>"><% if (!ro) { %><button type="button" aria-label="Remove <%= a.name %>">×</button><% } %></span><% }) %></div>
-        <% if (!ro) { %><select id="author-add"><option value="">+ Add author…</option><% people.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %><%= p.status === 'alumni' ? ' (alumni)' : '' %></option><% }) %></select><% } %>
+        <% if (!ro) { %><select id="author-add" aria-label="Add author"><option value="">+ Add author…</option><% people.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %><%= p.status === 'alumni' ? ' (alumni)' : '' %></option><% }) %></select><% } %>
       </div>
       <label class="field"><span>Tags <small class="muted">(comma-separated)</small></span><input name="tags" value="<%= story.tags.join(', ') %>" <%= ro ? 'readonly' : '' %>></label>
     </section>

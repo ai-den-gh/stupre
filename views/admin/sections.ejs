@@ -8,12 +8,12 @@
     <tbody>
     <% sections.forEach(function (s) { %>
     <tr>
-      <td><input type="hidden" name="id" value="<%= s.id %>"><input type="number" name="nav_order" value="<%= s.nav_order %>" class="narrow"></td>
-      <td><input name="name" value="<%= s.name %>"><div class="small muted">/<%= s.slug %> · <%= s.n %> stories</div></td>
-      <td><textarea name="description" rows="2"><%= s.description %></textarea></td>
-      <td><input type="color" name="color" value="<%= s.color || settings.accent_color %>"></td>
-      <td><select name="pinned_story_id"><option value="">None</option><% s.stories.forEach(function (st) { %><option value="<%= st.id %>" <%= s.pinned_story_id === st.id ? 'selected' : '' %>><%= st.title.slice(0, 50) %></option><% }) %></select></td>
-      <td><input type="checkbox" name="in_nav" value="<%= s.id %>" <%= s.in_nav ? 'checked' : '' %>></td>
+      <td><input type="hidden" name="id" value="<%= s.id %>"><input type="number" name="nav_order" value="<%= s.nav_order %>" class="narrow" aria-label="Menu order for <%= s.name %>"></td>
+      <td><input name="name" value="<%= s.name %>" aria-label="Name"><div class="small muted">/<%= s.slug %> · <%= s.n %> stories</div></td>
+      <td><textarea name="description" rows="2" aria-label="Description for <%= s.name %>"><%= s.description %></textarea></td>
+      <td><input type="color" name="color" value="<%= s.color || settings.accent_color %>" aria-label="Color for <%= s.name %>"></td>
+      <td><select name="pinned_story_id" aria-label="Pinned story for <%= s.name %>"><option value="">None</option><% s.stories.forEach(function (st) { %><option value="<%= st.id %>" <%= s.pinned_story_id === st.id ? 'selected' : '' %>><%= st.title.slice(0, 50) %></option><% }) %></select></td>
+      <td><input type="checkbox" name="in_nav" aria-label="Show <%= s.name %> in menu" value="<%= s.id %>" <%= s.in_nav ? 'checked' : '' %>></td>
       <td><% if (!s.n) { %><button name="delete_id" value="<%= s.id %>" class="linklike danger small" onclick="this.form.action.value='delete';return confirm('Delete this section?')">Delete</button><% } %></td>
     </tr>
     <% }) %>
@@ -25,6 +25,6 @@
 <form method="post" class="side-box inline-form">
   <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="add">
   <h3>Add a section</h3>
-  <input name="name" placeholder="Name" required> <input name="description" placeholder="Description"> <button class="btn">Add</button>
+  <input name="name" placeholder="Name" aria-label="New section name" required> <input name="description" placeholder="Description" aria-label="New section description"> <button class="btn">Add</button>
 </form>
 <%- include('_foot') %>

@@ -25,6 +25,7 @@
       slot.replaceChildren(h('div', { class: 'slot-label' }, label),
         id ? card(id, () => { if (isLead) lead = null; else top[i] = null; changed(); }) : h('div', { class: 'slot-empty' }, picked ? 'Click to place the selected story' : 'Drop a story here'));
       slot.classList.toggle('pickable', !!picked);
+      slot.setAttribute('aria-label', `${label}: ${id && stories[id] ? stories[id].title : 'empty'}${picked ? '. Press Enter to place the selected story here' : ''}`);
     });
   }
   function place(slot, id) {
@@ -43,6 +44,12 @@
     slot.addEventListener('dragleave', () => slot.classList.remove('over'));
     slot.addEventListener('drop', (e) => { e.preventDefault(); slot.classList.remove('over'); place(slot, e.dataTransfer.getData('text/plain')); });
     slot.addEventListener('click', (e) => { if (picked && !e.target.closest('.slot-x')) place(slot, picked); });
+    // Keyboard: Tab to a slot, Enter or Space places the story chosen on the right.
+    slot.tabIndex = 0;
+    slot.setAttribute('role', 'button');
+    slot.addEventListener('keydown', (e) => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target === slot && picked) { e.preventDefault(); place(slot, picked); }
+    });
   });
 
   // Search published stories
