@@ -1,0 +1,11 @@
+<article class="card <%= s.is_opinion ? 'is-opinion' : '' %> <%= typeof cls !== 'undefined' ? cls : '' %>">
+  <% if ((typeof noImage === 'undefined' || !noImage) && s.image) { %>
+  <a href="<%= s.url %>" class="card-img"><img src="<%= mediaUrl(s.image, true) %>" alt="<%= s.image.alt %>" loading="lazy"><% if (s.format !== 'standard') { %><span class="format-tag"><%= s.format === 'video' ? '▶ Video' : 'Gallery' %></span><% } %></a>
+  <% } %>
+  <div class="card-body">
+    <% if (typeof showSection !== 'undefined' && showSection && s.section_name) { %><a class="kicker" href="/<%= s.section_slug %>"><%= s.is_opinion ? 'Opinion' : s.section_name %></a><% } else if (s.is_opinion) { %><span class="kicker">Opinion</span><% } %>
+    <h3 class="card-hed"><a href="<%= s.url %>"><%= s.title %></a></h3>
+    <% if ((typeof noDek === 'undefined' || !noDek) && s.dek) { %><p class="dek"><%= s.dek %></p><% } %>
+    <div class="meta"><%- include('byline', { s: s }) %><% if (typeof noDate === 'undefined' || !noDate) { %> <time datetime="<%= s.published_at %>"><%= fmtDate(s.published_at, { month: 'short' }) %></time><% } %></div>
+  </div>
+</article>

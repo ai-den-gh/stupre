@@ -1,0 +1,12 @@
+<%- include('../partials/head') %>
+<header class="page-head"><h1>Print archive</h1><p class="page-intro">Every print issue, as a PDF.</p></header>
+<div class="issue-grid">
+  <% issues.forEach(function (i) { %>
+  <a class="issue" href="<%= i.pdf ? mediaUrl(i.pdf) : '#' %>">
+    <% if (i.cover) { %><img src="<%= mediaUrl(i.cover, true) %>" alt="Cover of volume <%= i.volume %>, issue <%= i.number %>" loading="lazy"><% } else { %><div class="issue-ph">Vol. <%= i.volume %> No. <%= i.number %></div><% } %>
+    <strong>Vol. <%= i.volume %>, No. <%= i.number %></strong><span class="muted"><%= i.date ? fmtDate(i.date + 'T12:00:00Z') : '' %></span>
+  </a>
+  <% }) %>
+</div>
+<% if (!issues.length) { %><p class="empty">No issues uploaded yet.</p><% } %>
+<%- include('../partials/foot') %>

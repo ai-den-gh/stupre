@@ -1,0 +1,11 @@
+<section class="sidebar-box newsletter-box">
+  <h2 class="box-title">Newsletter</h2>
+  <p>The week’s top stories in your inbox.</p>
+  <form action="/newsletter" method="post">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <label class="sr" for="nl-side">Email</label>
+    <input id="nl-side" type="email" name="email" placeholder="you@example.com" required>
+    <button class="btn btn-accent">Sign up</button>
+  </form>
+</section>

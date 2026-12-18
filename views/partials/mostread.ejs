@@ -1,0 +1,6 @@
+<% if (list && list.length) { %>
+<section class="sidebar-box">
+  <h2 class="box-title"><%= heading %></h2>
+  <ol class="most-read"><% list.forEach(function (s) { %><li><a href="<%= s.url %>"><%= s.title %></a></li><% }) %></ol>
+</section>
+<% } %>

@@ -1,0 +1,20 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Edit media</h1><a href="/admin/media">← Media library</a></div>
+<div class="two-col">
+  <div>
+    <% if (m.type === 'image') { %><img class="media-big" src="<%= mediaUrl(m) %>" alt="<%= m.alt %>"><% } else if (m.type === 'video') { %><video controls src="<%= mediaUrl(m) %>" class="media-big"></video><% } else { %><a class="btn" href="<%= mediaUrl(m) %>" target="_blank">Open PDF ↗</a><% } %>
+    <p class="small muted"><%= m.original_name %> · <%= m.width ? m.width + '×' + m.height + ' · ' : '' %><%= Math.round((m.size || 0) / 1024) %> KB · <%= fmtDateTime(m.created_at) %></p>
+    <p class="small">Address: <code><%= mediaUrl(m) %></code></p>
+    <% if (usedIn.length) { %><p class="small">Used in: <% usedIn.forEach(function (s, i) { %><%= i ? ', ' : '' %><a href="/admin/stories/<%= s.id %>"><%= s.title || 'Untitled' %></a><% }) %></p><% } %>
+  </div>
+  <form method="post" class="side-box">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <label class="field"><span>Alt text <%= m.type === 'image' ? '(required)' : '' %></span><textarea name="alt" rows="2" <%= m.type === 'image' ? 'required' : '' %>><%= m.alt %></textarea></label>
+    <label class="field"><span>Caption</span><textarea name="caption" rows="3"><%= m.caption %></textarea></label>
+    <label class="field"><span>Credit (staff)</span><select name="credit_person_id"><option value="">—</option><% people.forEach(function (p) { %><option value="<%= p.id %>" <%= m.credit_person_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select></label>
+    <label class="field"><span>Or credit someone else</span><input name="credit_text" value="<%= m.credit_text %>"></label>
+    <button class="btn btn-primary">Save</button>
+    <% if (canDelete) { %><button name="action" value="delete" class="linklike danger small" formnovalidate onclick="return confirm('Delete this file? Stories that use it will lose the image.')">Delete</button><% } %>
+  </form>
+</div>
+<%- include('_foot') %>

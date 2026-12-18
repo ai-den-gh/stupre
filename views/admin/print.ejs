@@ -1,0 +1,36 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Print issues</h1></div>
+<% if (error) { %><p class="flash error"><%= error %></p><% } %>
+<form method="post" action="/admin/print?_csrf=<%= csrf %>" enctype="multipart/form-data" class="side-box form-grid">
+  <h3 class="span-all">Add an issue</h3>
+  <label class="field"><span>Volume</span><input type="number" name="volume" required></label>
+  <label class="field"><span>Issue number</span><input type="number" name="number" required></label>
+  <label class="field"><span>Date</span><input type="date" name="date" required></label>
+  <label class="field"><span>Issue PDF</span><input type="file" name="pdf" accept="application/pdf" required></label>
+  <label class="field"><span>Cover image</span><input type="file" name="cover" accept="image/*"></label>
+  <div><button class="btn btn-primary">Add issue</button></div>
+</form>
+<table class="table">
+  <thead><tr><th>Cover</th><th>Issue</th><th>Date</th><th>Files</th><th></th></tr></thead>
+  <tbody>
+  <% issues.forEach(function (i) { %>
+  <tr>
+    <td><% if (i.cover) { %><img src="<%= mediaUrl(i.cover, true) %>" alt="" class="thumb-sm"><% } %></td>
+    <td colspan="3">
+      <form method="post" action="/admin/print?_csrf=<%= csrf %>" enctype="multipart/form-data" class="inline-form">
+        <input type="hidden" name="id" value="<%= i.id %>">
+        Vol. <input type="number" name="volume" value="<%= i.volume %>" class="narrow"> No. <input type="number" name="number" value="<%= i.number %>" class="narrow">
+        <input type="date" name="date" value="<%= i.date %>">
+        <% if (i.pdf) { %><a href="<%= mediaUrl(i.pdf) %>" target="_blank">PDF ↗</a><% } %>
+        <label class="small">Replace PDF <input type="file" name="pdf" accept="application/pdf"></label>
+        <label class="small">Replace cover <input type="file" name="cover" accept="image/*"></label>
+        <button class="btn btn-small">Save</button>
+      </form>
+    </td>
+    <td><form method="post" action="/admin/print?_csrf=<%= csrf %>" enctype="multipart/form-data" onsubmit="return confirm('Remove this issue from the archive?')"><input type="hidden" name="id" value="<%= i.id %>"><input type="hidden" name="action" value="delete"><button class="linklike danger small">Remove</button></form></td>
+  </tr>
+  <% }) %>
+  <% if (!issues.length) { %><tr><td colspan="5" class="muted">No issues yet.</td></tr><% } %>
+  </tbody>
+</table>
+<%- include('_foot') %>

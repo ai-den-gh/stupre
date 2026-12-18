@@ -1,0 +1,17 @@
+<%- include('_head') %>
+<div class="page-top"><h1><%= person.id ? person.name : 'New staff member' %></h1><a href="/admin/staff">← Staff</a></div>
+<% if (error) { %><p class="flash error">Name is required.</p><% } %>
+<form method="post" action="/admin/staff/<%= person.id || 'new' %>?_csrf=<%= csrf %>" enctype="multipart/form-data" class="side-box form-grid">
+  <label class="field"><span>Name</span><input name="name" value="<%= person.name %>" required></label>
+  <label class="field"><span>Title</span><input name="title" value="<%= person.title %>" placeholder="Sports editor"></label>
+  <label class="field"><span>Masthead group</span><select name="masthead_role"><% [['editor','Editors'],['writer','Writers'],['photographer','Photographers'],['other','Other staff'],['adviser','Adviser']].forEach(function (r) { %><option value="<%= r[0] %>" <%= person.masthead_role === r[0] ? 'selected' : '' %>><%= r[1] %></option><% }) %></select></label>
+  <label class="field"><span>Graduation year</span><input type="number" name="grad_year" value="<%= person.grad_year || '' %>"></label>
+  <label class="field"><span>Public email <small class="muted">(optional)</small></span><input type="email" name="email" value="<%= person.email %>"></label>
+  <label class="field"><span>Order on staff page</span><input type="number" name="sort_order" value="<%= person.sort_order %>"></label>
+  <label class="field span-all"><span>Short bio</span><textarea name="bio" rows="3"><%= person.bio %></textarea></label>
+  <label class="field"><span>Photo</span><% if (person.photo) { %><img src="<%= mediaUrl(person.photo, true) %>" alt="" class="avatar-md"><% } %><input type="file" name="photo" accept="image/*"></label>
+  <label class="field"><span>Status</span><select name="status"><option value="active">Active</option><option value="alumni" <%= person.status === 'alumni' ? 'selected' : '' %>>Alumni (graduated: loses admin access, bylines stay)</option></select></label>
+  <div class="span-all"><button class="btn btn-primary">Save</button>
+  <% if (person.id) { %><button name="action" value="delete" class="linklike danger small" formnovalidate onclick="return confirm('Delete this profile?')">Delete</button><% } %></div>
+</form>
+<%- include('_foot') %>

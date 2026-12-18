@@ -1,0 +1,13 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Staff</h1><a class="btn btn-primary" href="/admin/staff/new">+ Add staff member</a></div>
+<p class="muted">These profiles appear on the public Staff page and on author pages. To let someone sign in, add an account under Users &amp; site.</p>
+<table class="table"><thead><tr><th></th><th>Name</th><th>Title</th><th>Masthead group</th><th>Class of</th><th>Status</th><th>Stories</th><th>Sign-in</th></tr></thead><tbody>
+<% people.forEach(function (p) { %>
+<tr class="<%= p.status === 'alumni' ? 'dim' : '' %>">
+  <td><% if (p.photo) { %><img src="<%= mediaUrl(p.photo, true) %>" alt="" class="avatar-sm"><% } %></td>
+  <td><a class="strong" href="/admin/staff/<%= p.id %>"><%= p.name %></a></td><td><%= p.title %></td><td><%= p.masthead_role %></td><td><%= p.grad_year || '' %></td>
+  <td><span class="pill <%= p.status === 'alumni' ? '' : 'pill-published' %>"><%= p.status === 'alumni' ? 'Alumni' : 'Active' %></span></td><td><%= p.n %></td><td class="small muted"><%= p.login || '—' %></td>
+</tr>
+<% }) %>
+</tbody></table>
+<%- include('_foot') %>

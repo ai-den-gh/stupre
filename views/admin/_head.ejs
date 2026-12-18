@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1024">
+<meta name="csrf" content="<%= csrf %>">
+<title><%= title %> · <%= settings.site_name %> admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,600;6..72,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/admin.css">
+<style>:root{--accent:<%= settings.accent_color %>}</style>
+</head>
+<body class="admin">
+<aside class="admin-nav">
+  <a class="admin-brand" href="/admin"><%= settings.site_name %><small>Admin</small></a>
+  <nav>
+    <a href="/admin" class="<%= path === '/' ? 'on' : '' %>">Dashboard</a>
+    <a href="/admin/stories" class="<%= path.startsWith('/stories') ? 'on' : '' %>">Stories</a>
+    <% if (atLeast(user, 'eic')) { %><a href="/admin/homepage" class="<%= path.startsWith('/homepage') ? 'on' : '' %>">Homepage</a><% } %>
+    <a href="/admin/media" class="<%= path.startsWith('/media') ? 'on' : '' %>">Media</a>
+    <% if (atLeast(user, 'eic')) { %>
+    <a href="/admin/sections" class="<%= path.startsWith('/sections') ? 'on' : '' %>">Sections</a>
+    <a href="/admin/print" class="<%= path.startsWith('/print') ? 'on' : '' %>">Print issues</a>
+    <a href="/admin/pages" class="<%= path.startsWith('/pages') ? 'on' : '' %>">Pages</a>
+    <a href="/admin/staff" class="<%= path.startsWith('/staff') ? 'on' : '' %>">Staff</a>
+    <% } %>
+    <% if (atLeast(user, 'section_editor')) { %><a href="/admin/inbox" class="<%= path.startsWith('/inbox') ? 'on' : '' %>">Inbox<% if (inboxCount) { %> <span class="count"><%= inboxCount %></span><% } %></a><% } %>
+    <% if (atLeast(user, 'admin')) { %><a href="/admin/users" class="<%= path.startsWith('/users') ? 'on' : '' %>">Users &amp; site</a><% } %>
+  </nav>
+  <div class="admin-me">
+    <div><strong><%= user.name %></strong><span><%= ROLE_LABELS[user.role] %></span></div>
+    <a href="/" target="_blank">View site ↗</a>
+    <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike">Sign out</button></form>
+  </div>
+</aside>
+<main class="admin-main">

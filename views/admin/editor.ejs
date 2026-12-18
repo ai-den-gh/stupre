@@ -1,0 +1,120 @@
+<%- include('_head') %>
+<% const live = story.status === 'published'; const ro = !canEdit; %>
+<form id="story-form" method="post" action="/admin/stories/<%= story.id %>" class="editor-layout <%= ro ? 'read-only' : '' %>" data-story="<%= story.id %>" data-status="<%= story.status %>">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <input type="hidden" name="body" id="body-input">
+  <div class="editor-main">
+    <div class="editor-top">
+      <a href="/admin/stories" class="muted">← Stories</a>
+      <span class="pill pill-<%= story.status %>"><%= STATUS_LABELS[story.status] %></span>
+      <span id="save-state" class="muted small" aria-live="polite"></span>
+    </div>
+    <% if (saved) { %><p class="flash ok"><%= { '1': 'Saved.', submitted: 'Submitted for review. Your editors have been notified on their dashboard.', changes: 'Changes requested. The writer got an email.', scheduled: 'Scheduled.', published: 'Published. It’s live now.', unpublished: 'Taken down. The story is hidden but still saved here.', correction: 'Correction added. The story now shows an “Updated” time.', restored: 'Revision restored.' }[saved] || 'Saved.' %></p><% } %>
+    <% if (error) { %><p class="flash error"><%= error %></p><% } %>
+    <% if (autosave) { %><p class="flash warn">There are unsaved edits from <%= fmtDateTime(autosave.created_at) %> that aren’t live yet. <a href="/admin/stories/<%= story.id %>/revisions">Review and restore them</a>.</p><% } %>
+    <% if (ro) { %><p class="flash warn"><%= story.status === 'review' ? 'This story is in review, so it’s locked until an editor approves it or asks for changes.' : 'You can view this story but not edit it.' %></p><% } %>
+    <% if (story.status === 'changes') { const last = log.find(function (l) { return l.to_status === 'changes'; }); if (last && last.note) { %><p class="flash warn"><strong><%= last.who %> asked for changes:</strong> <%= last.note %></p><% } } %>
+
+    <textarea name="title" class="hed-input" rows="1" placeholder="Headline" <%= ro ? 'readonly' : '' %>><%= story.title %></textarea>
+    <textarea name="dek" class="dek-input" rows="1" placeholder="Dek: a one-line summary under the headline" <%= ro ? 'readonly' : '' %>><%= story.dek %></textarea>
+    <div id="block-editor"></div>
+  </div>
+
+  <aside class="editor-side">
+    <section class="side-box actions">
+      <% if (canEdit) { %>
+        <button name="action" value="save" class="btn btn-block"><%= live ? 'Update live story' : 'Save draft' %></button>
+        <% if (['draft', 'changes'].includes(story.status)) { %><button name="action" value="submit" class="btn btn-block <%= canPublish ? '' : 'btn-primary' %>">Submit for review</button><% } %>
+      <% } %>
+      <button type="button" id="preview-btn" class="btn btn-block">Preview ↗</button>
+      <% if (canPublish) { %>
+        <hr>
+        <% if (!live) { %><button name="action" value="publish" class="btn btn-primary btn-block" data-confirm="Publish this story now? Readers will see it right away.">Publish now</button><% } %>
+        <label class="field"><span>Publish date and time <small class="muted">(<%= settings.timezone %>)</small></span>
+          <input type="datetime-local" name="publish_at" value="<%= publishAtLocal %>"></label>
+        <% if (!live) { %><button name="action" value="schedule" class="btn btn-block">Schedule</button><% } %>
+        <% if (story.status === 'review') { %>
+          <label class="field"><span>Note for the writer</span><textarea name="note" rows="2" placeholder="What needs to change?"></textarea></label>
+          <button name="action" value="request_changes" class="btn btn-block">Request changes</button>
+        <% } %>
+        <% if (live || story.status === 'scheduled') { %><button name="action" value="unpublish" class="btn btn-block btn-danger-outline" data-confirm="<%= live ? 'Take this story down? It stays saved here and can be republished.' : 'Cancel the schedule?' %>"><%= live ? 'Unpublish' : 'Unschedule' %></button><% } %>
+        <% if (story.status === 'unpublished') { %><button name="action" value="reopen" class="btn btn-block">Move back to draft</button><% } %>
+      <% } %>
+      <% if (live) { %><a class="small" href="<%= story.url %>" target="_blank">View live story ↗</a><% } %>
+    </section>
+
+    <section class="side-box">
+      <label class="field"><span>Section</span>
+        <select name="section_id" <%= ro ? 'disabled' : '' %>><option value="">Choose…</option><% sections.forEach(function (s) { %><option value="<%= s.id %>" <%= story.section_id === s.id ? 'selected' : '' %>><%= s.name %></option><% }) %></select></label>
+      <label class="field"><span>Format</span>
+        <select name="format" <%= ro ? 'disabled' : '' %>><option value="standard">Story</option><option value="gallery" <%= story.format === 'gallery' ? 'selected' : '' %>>Photo gallery</option><option value="video" <%= story.format === 'video' ? 'selected' : '' %>>Video</option></select></label>
+      <label class="check"><input type="checkbox" name="is_opinion" value="1" <%= story.is_opinion ? 'checked' : '' %> <%= ro ? 'disabled' : '' %>> Opinion piece</label>
+      <label class="field opinion-only"><span>Writer’s role</span>
+        <input name="opinion_role" list="opinion-roles" value="<%= story.opinion_role %>" placeholder="Columnist, Guest, Editorial board" <%= ro ? 'readonly' : '' %>>
+        <datalist id="opinion-roles"><option>Columnist</option><option>Guest column</option><option>Editorial board</option><option>Letter to the editor</option></datalist></label>
+    </section>
+
+    <section class="side-box">
+      <div class="field"><span>Authors</span>
+        <div id="authors" class="chips"><% story.authors.forEach(function (a) { %><span class="chip" data-id="<%= a.id %>"><%= a.name %><input type="hidden" name="authors[]" value="<%= a.id %>"><% if (!ro) { %><button type="button" aria-label="Remove <%= a.name %>">×</button><% } %></span><% }) %></div>
+        <% if (!ro) { %><select id="author-add"><option value="">+ Add author…</option><% people.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %><%= p.status === 'alumni' ? ' (alumni)' : '' %></option><% }) %></select><% } %>
+      </div>
+      <label class="field"><span>Tags <small class="muted">(comma-separated)</small></span><input name="tags" value="<%= story.tags.join(', ') %>" <%= ro ? 'readonly' : '' %>></label>
+    </section>
+
+    <section class="side-box">
+      <div class="field"><span>Featured image</span>
+        <input type="hidden" name="featured_image_id" id="featured-input" value="<%= story.featured_image_id || '' %>">
+        <div id="featured-preview" class="featured-preview"></div>
+        <% if (!ro) { %><button type="button" class="btn btn-small" id="featured-pick">Choose image</button> <button type="button" class="linklike small" id="featured-clear">Remove</button><% } %>
+      </div>
+    </section>
+
+    <details class="side-box">
+      <summary>Search and link settings</summary>
+      <label class="field"><span>Web address</span><div class="slug-row">/<%= story.section_slug || '…' %>/<input name="slug" value="<%= story.slug && !story.slug.startsWith('draft-') ? story.slug : '' %>" placeholder="made from headline" <%= ro ? 'readonly' : '' %>></div></label>
+      <label class="field"><span>SEO title</span><input name="seo_title" value="<%= story.seo_title %>" placeholder="Defaults to the headline" <%= ro ? 'readonly' : '' %>></label>
+      <label class="field"><span>SEO description</span><textarea name="seo_description" rows="2" placeholder="Defaults to the dek" <%= ro ? 'readonly' : '' %>><%= story.seo_description %></textarea></label>
+    </details>
+
+    <% if (canCorrect) { %>
+    <details class="side-box">
+      <summary>Add correction</summary>
+      <% story.corrections.forEach(function (c) { %><p class="small"><strong><%= fmtDate(c.created_at) %>:</strong> <%= c.text %></p><% }) %>
+      <textarea name="correction" rows="3" placeholder="An earlier version of this story misstated…"></textarea>
+      <button name="action" value="correction" class="btn btn-small" data-confirm="Add this dated correction to the bottom of the live story?">Add correction</button>
+    </details>
+    <% } %>
+
+    <section class="side-box">
+      <h3>Editor comments <small class="muted">(never public)</small></h3>
+      <div id="comments"></div>
+      <textarea id="comment-text" rows="2" placeholder="Comment on the whole story, or use 💬 next to a paragraph"></textarea>
+      <div class="comment-target small muted" id="comment-target"></div>
+      <button type="button" class="btn btn-small" id="comment-add">Add comment</button>
+    </section>
+
+    <details class="side-box">
+      <summary>History</summary>
+      <a href="/admin/stories/<%= story.id %>/revisions">Revision history →</a>
+      <ul class="log"><% log.forEach(function (l) { %><li><span class="muted small"><%= fmtDateTime(l.created_at) %></span> <%= l.who || 'System' %>: <%= l.from_status ? STATUS_LABELS[l.from_status] + ' → ' : '' %><%= STATUS_LABELS[l.to_status] %><%= l.note ? ' (' + l.note + ')' : '' %></li><% }) %></ul>
+    </details>
+  </aside>
+</form>
+<% if (canDelete) { %>
+<form method="post" action="/admin/stories/<%= story.id %>/delete" class="delete-form" onsubmit="return confirm('Delete this story permanently? This can’t be undone.')">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><button class="linklike danger small">Delete permanently</button>
+</form>
+<% } %>
+<script>
+window.EDITOR = {
+  blocks: <%- blocksJson.replace(/</g, '\\u003c') %>,
+  media: <%- mediaIndex.replace(/</g, '\\u003c') %>,
+  comments: <%- JSON.stringify(comments).replace(/</g, '\\u003c') %>,
+  people: <%- JSON.stringify(people.filter(function (p) { return p.status === 'active'; })).replace(/</g, '\\u003c') %>,
+  readOnly: <%= ro %>, live: <%= live || story.status === 'scheduled' %>, storyId: <%= story.id %>
+};
+</script>
+<script src="/static/js/blocks.js"></script>
+<script src="/static/js/editor.js"></script>
+<%- include('_foot') %>

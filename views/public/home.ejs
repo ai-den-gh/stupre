@@ -1,0 +1,52 @@
+<%- include('../partials/head') %>
+<div class="home-top">
+  <div class="lead-col">
+    <% if (lead) { %>
+    <article class="lead <%= lead.is_opinion ? 'is-opinion' : '' %>">
+      <% if (lead.image) { %><a href="<%= lead.url %>" class="lead-img"><img src="<%= mediaUrl(lead.image) %>" alt="<%= lead.image.alt %>"></a>
+      <% if (creditOf(lead.image)) { %><div class="credit lead-credit"><%= creditOf(lead.image) %></div><% } %><% } %>
+      <a class="kicker" href="/<%= lead.section_slug %>"><%= lead.is_opinion ? 'Opinion' : lead.section_name %></a>
+      <h1 class="lead-hed"><a href="<%= lead.url %>"><%= lead.title %></a></h1>
+      <% if (lead.dek) { %><p class="lead-dek"><%= lead.dek %></p><% } %>
+      <div class="meta"><%- include('../partials/byline', { s: lead }) %> <time datetime="<%= lead.published_at %>"><%= fmtDate(lead.published_at) %></time></div>
+    </article>
+    <% } else { %>
+    <div class="empty-state"><h1>Welcome to <%= settings.site_name %></h1><p>No stories have been published yet. Staff can sign in at <a href="/admin">/admin</a>.</p></div>
+    <% } %>
+  </div>
+  <aside class="top-col" aria-label="Top stories">
+    <% top.forEach(function (s, i) { %><%- include('../partials/card', { s: s, showSection: true, noImage: i > 0, noDek: i > 0, cls: 'top-card' }) %><% }) %>
+  </aside>
+</div>
+
+<div class="home-main">
+  <div class="rows-col">
+    <% rows.forEach(function (r) { %>
+    <section class="section-row">
+      <h2 class="row-title"><a href="/<%= r.section.slug %>"><%= r.section.name %></a></h2>
+      <div class="row-cards"><% r.items.forEach(function (s) { %><%- include('../partials/card', { s: s, noDek: true }) %><% }) %></div>
+    </section>
+    <% }) %>
+  </div>
+  <aside class="sidebar">
+    <%- include('../partials/mostread', { list: mostRead, heading: 'Most read this week' }) %>
+    <% if (issue) { %>
+    <section class="sidebar-box print-box">
+      <h2 class="box-title">Latest print issue</h2>
+      <a href="<%= issue.pdf ? mediaUrl(issue.pdf) : '/print' %>">
+        <% if (issue.cover) { %><img src="<%= mediaUrl(issue.cover, true) %>" alt="Cover of volume <%= issue.volume %>, issue <%= issue.number %>"><% } %>
+        <span>Vol. <%= issue.volume %>, No. <%= issue.number %> · <%= fmtDate(issue.date + 'T12:00:00Z', { month: 'short' }) %><% if (issue.pdf) { %> (PDF)<% } %></span>
+      </a>
+    </section>
+    <% } %>
+    <%- include('../partials/newsletter-box') %>
+  </aside>
+</div>
+
+<% if (multimedia.length) { %>
+<section class="multimedia-strip">
+  <h2 class="row-title"><a href="/multimedia">Multimedia</a></h2>
+  <div class="mm-cards"><% multimedia.forEach(function (s) { %><%- include('../partials/card', { s: s, noDek: true, noDate: true }) %><% }) %></div>
+</section>
+<% } %>
+<%- include('../partials/foot') %>

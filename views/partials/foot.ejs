@@ -1,0 +1,35 @@
+</main>
+<footer class="site-footer">
+  <div class="wrap footer-cols">
+    <div>
+      <div class="footer-name"><%= settings.site_name %></div>
+      <ul><li><a href="/about">About</a></li><li><a href="/staff">Staff</a></li><li><a href="/contact">Contact</a></li><li><a href="/print">Print archive</a></li></ul>
+    </div>
+    <div>
+      <h4>Sections</h4>
+      <ul><% navSections.forEach(function (s) { %><li><a href="/<%= s.slug %>"><%= s.name %></a></li><% }) %><li><a href="/multimedia">Multimedia</a></li></ul>
+    </div>
+    <div>
+      <h4>Newsletter</h4>
+      <form action="/newsletter" method="post" class="newsletter-form">
+        <input type="hidden" name="_csrf" value="<%= csrf %>">
+        <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <label class="sr" for="nl-foot">Email</label>
+        <input id="nl-foot" type="email" name="email" placeholder="you@example.com" required>
+        <button class="btn">Sign up</button>
+      </form>
+      <p><a href="/corrections-policy">Corrections policy</a></p>
+    </div>
+    <div>
+      <h4>Follow</h4>
+      <ul><% socialLinks.forEach(function (l) { %><li><a href="<%= l.url %>" rel="noopener"><%= l.label %></a></li><% }) %><li><a href="/feed.xml">RSS feed</a></li></ul>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <span>Student-run since <%= settings.founded_year || '____' %>.</span>
+    <% if (settings.footer_text) { %><span><%= settings.footer_text %></span><% } %>
+    <a href="/admin">Staff sign-in</a>
+  </div>
+</footer>
+</body>
+</html>

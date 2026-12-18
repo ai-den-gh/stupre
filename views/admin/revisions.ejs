@@ -1,0 +1,17 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Revision history</h1><a href="/admin/stories/<%= story.id %>">← Back to “<%= story.title || 'Untitled' %>”</a></div>
+<table class="table">
+  <thead><tr><th>When</th><th>Who</th><th>Kind</th><th>Headline and start of text</th><th></th></tr></thead>
+  <tbody>
+  <% revs.forEach(function (r) { %>
+  <tr>
+    <td class="small"><%= fmtDateTime(r.created_at) %></td><td><%= r.who || '—' %></td>
+    <td><span class="pill"><%= { save: 'Saved', auto: 'Autosave', autosave: 'Unsaved edits (live story)', 'before-restore': 'Before restore' }[r.kind] || r.kind %></span></td>
+    <td><strong><%= r.title || 'Untitled' %></strong> <span class="muted small">(<%= r.words %> words)</span><div class="small muted"><%= r.preview %>…</div></td>
+    <td><% if (canEdit) { %><form method="post" action="/admin/stories/<%= story.id %>/revisions/<%= r.id %>/restore" onsubmit="return confirm('Restore this version? The current version is kept in the history.')"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small">Restore</button></form><% } %></td>
+  </tr>
+  <% }) %>
+  <% if (!revs.length) { %><tr><td colspan="5" class="muted">No revisions yet.</td></tr><% } %>
+  </tbody>
+</table>
+<%- include('_foot') %>

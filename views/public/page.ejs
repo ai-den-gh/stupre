@@ -1,0 +1,22 @@
+<%- include('../partials/head') %>
+<article class="static-page">
+  <h1><%= page.title %></h1>
+  <div class="article-body"><%- bodyHtml %></div>
+  <% if (showForm) { %>
+  <form id="tip" class="tip-form" action="/contact" method="post">
+    <h2>Send a tip or a letter to the editor</h2>
+    <% if (error) { %><p class="error">Please write a message.</p><% } %>
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <fieldset class="radio-row"><legend>This is a</legend>
+      <label><input type="radio" name="type" value="tip" checked> News tip</label>
+      <label><input type="radio" name="type" value="letter"> Letter to the editor</label>
+    </fieldset>
+    <label>Name <span class="muted">(optional)</span><input name="name" autocomplete="name"></label>
+    <label>Email <span class="muted">(optional, so we can reply)</span><input type="email" name="email" autocomplete="email"></label>
+    <label>Message<textarea name="message" rows="8" required></textarea></label>
+    <button class="btn btn-accent">Send</button>
+  </form>
+  <% } %>
+</article>
+<%- include('../partials/foot') %>

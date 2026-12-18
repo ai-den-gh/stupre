@@ -1,0 +1,32 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Media library</h1></div>
+<% if (error) { %><p class="flash error"><%= error %></p><% } %>
+<% if (saved) { %><p class="flash ok"><%= saved === 'deleted' ? 'Deleted.' : 'Saved.' %></p><% } %>
+<details class="side-box upload-box" <%= error ? 'open' : '' %>>
+  <summary><strong>Upload a file</strong> <span class="muted small">Photos are resized and compressed for you. Video: MP4, WebM or MOV. Documents: PDF.</span></summary>
+  <form method="post" action="/admin/media?_csrf=<%= csrf %>" enctype="multipart/form-data" class="form-grid">
+    <label class="field"><span>File</span><input type="file" name="file" required accept="image/*,video/mp4,video/webm,video/quicktime,application/pdf"></label>
+    <label class="field"><span>Alt text <small class="muted">(required for images)</small></span><input name="alt" placeholder="Describe what the image shows"></label>
+    <label class="field"><span>Caption</span><input name="caption"></label>
+    <label class="field"><span>Credit (staff)</span><select name="credit_person_id"><option value="">—</option><% people.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %></option><% }) %></select></label>
+    <label class="field"><span>Or credit someone else</span><input name="credit_text" placeholder="Courtesy of…"></label>
+    <div><button class="btn btn-primary">Upload</button></div>
+  </form>
+</details>
+<form class="filters" method="get">
+  <input type="search" name="q" value="<%= q %>" placeholder="Search">
+  <select name="type"><option value="">All types</option><option value="image" <%= type === 'image' ? 'selected' : '' %>>Images</option><option value="video" <%= type === 'video' ? 'selected' : '' %>>Video</option><option value="pdf" <%= type === 'pdf' ? 'selected' : '' %>>PDFs</option></select>
+  <button class="btn">Filter</button>
+</form>
+<div class="media-grid">
+  <% items.forEach(function (m) { %>
+  <a class="media-tile" href="/admin/media/<%= m.id %>">
+    <% if (m.type === 'image') { %><img src="<%= mediaUrl(m, true) %>" alt="<%= m.alt %>" loading="lazy"><% } else { %><span class="file-tile"><%= m.type.toUpperCase() %></span><% } %>
+    <span class="small"><%= m.caption || m.alt || m.original_name %></span>
+    <% if (m.type === 'image' && !m.alt) { %><span class="pill pill-changes">Needs alt text</span><% } %>
+  </a>
+  <% }) %>
+</div>
+<% if (!items.length) { %><p class="muted">No media yet.</p><% } %>
+<% if (pager.pages > 1) { %><nav class="pager"><% for (let i = 1; i <= pager.pages; i++) { %><a class="<%= i === pager.page ? 'on' : '' %>" href="?type=<%= type %>&q=<%= encodeURIComponent(q) %>&page=<%= i %>"><%= i %></a><% } %></nav><% } %>
+<%- include('_foot') %>

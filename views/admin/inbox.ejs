@@ -1,0 +1,16 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Inbox</h1><nav class="tabs"><a class="<%= show ? '' : 'on' %>" href="/admin/inbox">New</a><a class="<%= show ? 'on' : '' %>" href="/admin/inbox?show=handled">Handled</a></nav></div>
+<% tips.forEach(function (t) { %>
+<article class="side-box tip">
+  <div class="tip-head"><span class="pill <%= t.type === 'letter' ? 'pill-review' : 'pill-scheduled' %>"><%= t.type === 'letter' ? 'Letter to the editor' : 'Tip' %></span>
+  <strong><%= t.name || 'Anonymous' %></strong><% if (t.email) { %> · <a href="mailto:<%= t.email %>"><%= t.email %></a><% } %>
+  <span class="muted small"><%= fmtDateTime(t.received_at) %></span></div>
+  <p class="tip-body"><%= t.message %></p>
+  <form method="post" action="/admin/inbox/<%= t.id %><%= show ? '?show=handled' : '' %>" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>">
+    <button class="btn btn-small"><%= t.handled ? 'Mark as new' : 'Mark handled' %></button>
+    <% if (atLeast(user, 'eic')) { %><button name="action" value="delete" class="linklike danger small" onclick="return confirm('Delete this message?')">Delete</button><% } %>
+  </form>
+</article>
+<% }) %>
+<% if (!tips.length) { %><p class="muted">Nothing here.</p><% } %>
+<%- include('_foot') %>

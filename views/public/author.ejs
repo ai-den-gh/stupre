@@ -1,0 +1,14 @@
+<%- include('../partials/head') %>
+<header class="author-head">
+  <% if (person.photo) { %><img src="<%= mediaUrl(person.photo, true) %>" alt="<%= person.name %>"><% } %>
+  <div>
+    <h1><%= person.name %></h1>
+    <p class="muted"><%= person.title %><%= person.grad_year ? ' · Class of ' + person.grad_year : '' %><%= person.status === 'alumni' ? ' · Alumni' : '' %></p>
+    <% if (person.bio) { %><p><%= person.bio %></p><% } %>
+    <% if (person.email) { %><p><a href="mailto:<%= person.email %>"><%= person.email %></a></p><% } %>
+  </div>
+</header>
+<% if (stories.length) { %><h2 class="row-title">Stories</h2><div class="grid-4"><% stories.forEach(function (s) { %><%- include('../partials/card', { s: s, showSection: true }) %><% }) %></div><%- include('../partials/pager') %><% } %>
+<% if (photos.length) { %><h2 class="row-title">Photos</h2><div class="photo-strip"><% photos.forEach(function (m) { %><img src="<%= mediaUrl(m, true) %>" alt="<%= m.alt %>" loading="lazy"><% }) %></div><% } %>
+<% if (!stories.length && !photos.length) { %><p class="empty">No published work yet.</p><% } %>
+<%- include('../partials/foot') %>

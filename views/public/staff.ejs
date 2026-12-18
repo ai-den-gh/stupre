@@ -1,0 +1,16 @@
+<%- include('../partials/head') %>
+<header class="page-head"><h1>Staff</h1><p class="page-intro">The students who report, photograph, edit and publish <%= settings.site_name %>.</p></header>
+<% groups.forEach(function (g) { %>
+<section class="staff-group">
+  <h2 class="row-title"><%= g.label %></h2>
+  <div class="staff-grid">
+    <% g.people.forEach(function (p) { %>
+    <a class="staff-card" href="/author/<%= p.slug %>">
+      <% if (p.photo) { %><img src="<%= mediaUrl(p.photo, true) %>" alt="<%= p.name %>"><% } else { %><div class="avatar-ph" aria-hidden="true"><%= p.name.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2) %></div><% } %>
+      <strong><%= p.name %></strong><span><%= p.title %></span><% if (p.grad_year) { %><span class="muted">Class of <%= p.grad_year %></span><% } %>
+    </a>
+    <% }) %>
+  </div>
+</section>
+<% }) %>
+<%- include('../partials/foot') %>

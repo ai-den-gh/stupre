@@ -1,0 +1,69 @@
+const path = require('node:path');
+const express = require('express');
+const { UPLOAD_DIR, getSettings, all } = require('./db');
+require('./bootstrap')();
+const auth = require('./auth');
+const util = require('./util');
+const stories = require('./stories');
+const perms = require('./permissions');
+const backup = require('../scripts/backup');
+
+const app = express();
+app.set('view engine', 'ejs');
+app.set('views', path.join(__dirname, '..', 'views'));
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+
+app.use((req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.set('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
+app.use('/static', express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true }));
+app.use(express.urlencoded({ extended: false, limit: '5mb' }));
+app.use(express.json({ limit: '5mb' }));
+app.use(auth.sessionMiddleware());
+app.use(auth.loadUser);
+app.use(auth.csrf);
+
+// Values every template can use.
+app.use((req, res, next) => {
+  const settings = getSettings();
+  Object.assign(res.locals, util, perms, {
+    settings,
+    STATUS_LABELS: stories.STATUS_LABELS,
+    navSections: all('SELECT * FROM sections WHERE in_nav = 1 ORDER BY nav_order, id'),
+    navExtra: safeJson(settings.nav_extra, []),
+    socialLinks: safeJson(settings.social_links, []),
+    banner: stories.activeBanner(),
+    logo: util.getMedia(settings.logo_id),
+    path: req.path,
+    title: '',
+    description: '',
+  });
+  next();
+});
+function safeJson(s, d) { try { return JSON.parse(s); } catch { return d; } }
+
+app.use('/admin', auth.router);
+app.use('/admin', require('./routes/admin'));
+app.use('/', require('./routes/public'));
+
+app.use((req, res) => res.status(404).render('public/404', { title: 'Page not found' }));
+app.use((err, req, res, next) => {
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  const message = err.expose ? err.message : 'Something went wrong. The error has been logged.';
+  if (req.path.startsWith('/admin') && req.accepts(['html', 'json']) === 'json') return res.status(status).json({ error: message });
+  res.status(status).send(`<!DOCTYPE html><meta charset="utf-8"><title>Error</title><body style="font:16px system-ui;max-width:560px;margin:80px auto;padding:0 20px"><h1 style="font-size:22px">${status === 403 ? 'Not allowed' : status === 404 ? 'Not found' : 'Something went wrong'}</h1><p>${util.esc(message)}</p><p><a href="javascript:history.back()">← Go back</a></p></body>`);
+});
+
+// Background jobs: scheduled publishing every 30 s, nightly backup.
+setInterval(() => { try { stories.publishDue(); } catch (e) { console.error(e); } }, 30000).unref();
+stories.publishDue();
+setInterval(() => { try { backup.runIfDue(); } catch (e) { console.error('backup failed', e); } }, 15 * 60000).unref();
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log(`Paper site running at http://localhost:${port}  (admin: /admin)`));

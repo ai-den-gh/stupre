@@ -1,0 +1,57 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Users and settings</h1></div>
+<% if (saved) { %><p class="flash ok">Saved.</p><% } %>
+<% if (error) { %><p class="flash error"><%= error %></p><% } %>
+<h2>Accounts</h2>
+<p class="muted small">People sign in with their school Google account<%= googleOn ? '' : ' (Google sign-in isn’t set up yet; see README)' %>. Only emails listed here can sign in. Section editors can publish only in the sections ticked for them.</p>
+<table class="table users-table">
+  <thead><tr><th>Email</th><th>Role</th><th>Staff profile</th><th>Sections they edit</th><th>Active</th><th>Last sign-in</th><th></th></tr></thead>
+  <tbody>
+  <% users.forEach(function (u) { const mine = u.sections.map(function (s) { return s.id; }); %>
+  <tr class="<%= u.active && u.person_status !== 'alumni' ? '' : 'dim' %>"><% const f = 'u' + u.id; %>
+    <td><%= u.email %><% if (u.person_status === 'alumni') { %> <span class="pill">Alumni: no access</span><% } %></td>
+    <td><select name="role" form="<%= f %>"><% Object.keys(ROLE_LABELS).forEach(function (r) { %><option value="<%= r %>" <%= u.role === r ? 'selected' : '' %>><%= ROLE_LABELS[r] %></option><% }) %></select></td>
+    <td><select name="person_id" form="<%= f %>"><option value="">—</option><% people.forEach(function (p) { %><option value="<%= p.id %>" <%= u.person_id === p.id ? 'selected' : '' %>><%= p.name %></option><% }) %></select></td>
+    <td class="checks"><% sections.forEach(function (s) { %><label><input type="checkbox" name="sections" form="<%= f %>" value="<%= s.id %>" <%= mine.includes(s.id) ? 'checked' : '' %>> <%= s.name %></label><% }) %></td>
+    <td><input type="checkbox" name="active" form="<%= f %>" value="1" <%= u.active ? 'checked' : '' %>></td>
+    <td class="small muted"><%= u.last_login ? fmtDateTime(u.last_login) : 'Never' %></td>
+    <td><form method="post" action="/admin/users" id="<%= f %>"><input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="update"><input type="hidden" name="id" value="<%= u.id %>"><button class="btn btn-small">Save</button></form></td>
+  </tr>
+  <% }) %>
+  </tbody>
+</table>
+<form method="post" action="/admin/users" class="side-box form-grid">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="action" value="add">
+  <h3 class="span-all">Add an account</h3>
+  <label class="field"><span>School email</span><input type="email" name="email" required></label>
+  <label class="field"><span>Role</span><select name="role"><% Object.keys(ROLE_LABELS).forEach(function (r) { %><option value="<%= r %>"><%= ROLE_LABELS[r] %></option><% }) %></select></label>
+  <label class="field"><span>Existing staff profile</span><select name="person_id"><option value="">— create one from the name —</option><% people.forEach(function (p) { %><option value="<%= p.id %>"><%= p.name %></option><% }) %></select></label>
+  <label class="field"><span>Name (for a new profile)</span><input name="name"></label>
+  <div class="field span-all checks"><span>Sections they edit (section editors)</span><% sections.forEach(function (s) { %><label><input type="checkbox" name="sections" value="<%= s.id %>"> <%= s.name %></label><% }) %></div>
+  <div><button class="btn btn-primary">Add account</button></div>
+</form>
+
+<h2>Site settings</h2>
+<form method="post" action="/admin/settings?_csrf=<%= csrf %>" enctype="multipart/form-data" class="side-box form-grid">
+  <label class="field"><span>Site name</span><input name="site_name" value="<%= settings.site_name %>"></label>
+  <label class="field"><span>Tagline</span><input name="tagline" value="<%= settings.tagline %>"></label>
+  <label class="field"><span>Student-run since (year)</span><input name="founded_year" value="<%= settings.founded_year %>"></label>
+  <label class="field"><span>Time zone</span><input name="timezone" value="<%= settings.timezone %>" placeholder="America/New_York"></label>
+  <label class="field"><span>School accent color</span><input type="color" name="accent_color" value="<%= settings.accent_color %>"></label>
+  <label class="field"><span>Opinion tint</span><input type="color" name="opinion_color" value="<%= settings.opinion_color %>"></label>
+  <label class="field"><span>Logo (nameplate)</span><% if (logo) { %><img src="<%= mediaUrl(logo) %>" alt="" class="logo-prev"><label class="small"><input type="checkbox" name="remove_logo" value="1"> Remove logo</label><% } %><input type="file" name="logo" accept="image/*"></label>
+  <label class="field"><span>School Google domain <small class="muted">(e.g. myschool.edu; blank allows any listed account)</small></span><input name="allowed_domain" value="<%= settings.allowed_domain %>"></label>
+  <label class="field span-all"><span>Footer text</span><input name="footer_text" value="<%= settings.footer_text %>"></label>
+  <label class="field"><span>Social links <small class="muted">(one per line: Label | https://…)</small></span><textarea name="social_links" rows="4"><%= socialLinks.map(function (l) { return l.label + ' | ' + l.url; }).join('\n') %></textarea></label>
+  <label class="field"><span>Extra menu links <small class="muted">(after the sections: Label | /path)</small></span><textarea name="nav_extra" rows="4"><%= navExtra.map(function (l) { return l.label + ' | ' + l.url; }).join('\n') %></textarea></label>
+  <label class="check span-all"><input type="checkbox" name="admin_can_publish" value="1" <%= settings.admin_can_publish === '1' ? 'checked' : '' %>> Admins (adviser, web editor) can publish stories. Leave this off to keep editorial control with students.</label>
+  <div><button class="btn btn-primary">Save settings</button></div>
+</form>
+
+<h2>Newsletter</h2>
+<p><%= subscribers %> subscribers. <a href="/admin/newsletter.csv">Download as CSV</a> to import into your email tool.</p>
+
+<h2>Recent notification emails</h2>
+<p class="muted small"><%= process.env.SMTP_URL ? 'Sent through your SMTP server.' : 'SMTP_URL isn’t set, so emails are saved here but not sent. See README.' %></p>
+<table class="table"><tbody><% emails.forEach(function (e) { %><tr><td class="small muted"><%= fmtDateTime(e.created_at) %></td><td><%= e.to_email %></td><td><%= e.subject %></td><td><%= e.sent ? 'Sent' : 'Not sent' %></td></tr><% }) %></tbody></table>
+<%- include('_foot') %>

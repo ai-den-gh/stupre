@@ -1,0 +1,23 @@
+<%- include('_head') %>
+<div class="page-top">
+  <h1>Dashboard</h1>
+  <form method="post" action="/admin/stories/new"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-primary">+ New story</button></form>
+</div>
+<div class="dash-grid">
+  <section class="panel"><h2>My drafts <span class="count-plain">(<%= drafts.length %>)</span></h2>
+    <% if (drafts.length) { %><ul class="story-lines"><% drafts.forEach(function (s) { %><%- include('_storyline', { s: s }) %><% }) %></ul><% } else { %><p class="muted">Nothing in progress. Start a new story.</p><% } %>
+  </section>
+  <section class="panel"><h2>Waiting for review <span class="count-plain">(<%= review.length %>)</span></h2>
+    <% if (review.length) { %><ul class="story-lines"><% review.forEach(function (s) { %><%- include('_storyline', { s: s }) %><% }) %></ul><% } else { %><p class="muted">No stories are waiting.</p><% } %>
+  </section>
+  <section class="panel"><h2>Scheduled <span class="count-plain">(<%= scheduled.length %>)</span></h2>
+    <% if (scheduled.length) { %><ul class="story-lines"><% scheduled.forEach(function (s) { %><li><a href="/admin/stories/<%= s.id %>"><%= s.title %></a><span class="muted"><%= fmtShort(s.publish_at) %></span></li><% }) %></ul><% } else { %><p class="muted">Nothing scheduled.</p><% } %>
+  </section>
+  <section class="panel"><h2>Most read today</h2>
+    <% if (mostReadToday.length) { %><ol class="story-lines numbered"><% mostReadToday.forEach(function (s) { %><li><a href="/admin/stories/<%= s.id %>"><%= s.title %></a><span class="muted"><%= s.count %> views</span></li><% }) %></ol><% } else { %><p class="muted">No views yet today.</p><% } %>
+  </section>
+  <% if (recent.length) { %>
+  <section class="panel wide"><h2>Recently published</h2><ul class="story-lines"><% recent.forEach(function (s) { %><li><a href="/admin/stories/<%= s.id %>"><%= s.title %></a><span class="muted"><%= s.section_name %> · <%= fmtDateTime(s.published_at) %></span><a class="muted" href="<%= s.url %>" target="_blank">View ↗</a></li><% }) %></ul></section>
+  <% } %>
+</div>
+<%- include('_foot') %>

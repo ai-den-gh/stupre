@@ -1,0 +1,19 @@
+<%- include('_head') %>
+<form method="post" id="page-form" class="page-edit">
+  <input type="hidden" name="_csrf" value="<%= csrf %>"><input type="hidden" name="body" id="body-input">
+  <div class="editor-top"><a href="/admin/pages" class="muted">← Pages</a> <a href="/<%= page.slug %>" target="_blank">View /<%= page.slug %> ↗</a></div>
+  <% if (saved) { %><p class="flash ok">Saved.</p><% } %>
+  <input name="title" class="hed-input" value="<%= page.title %>">
+  <% if (page.slug === 'contact') { %><p class="small muted">The tip and letter form is added below this text automatically.</p><% } %>
+  <div id="block-editor"></div>
+  <div class="page-edit-actions"><button class="btn btn-primary">Save page</button>
+  <% if (!['about', 'contact', 'corrections-policy'].includes(page.slug)) { %><button name="action" value="delete" class="linklike danger small" onclick="return confirm('Delete this page?')">Delete page</button><% } %></div>
+</form>
+<script src="/static/js/blocks.js"></script>
+<script>
+(function () {
+  const ed = BlockEditor(document.getElementById('block-editor'), { blocks: <%- blocksJson.replace(/</g, '\\u003c') %>, media: <%- mediaIndex.replace(/</g, '\\u003c') %> });
+  document.getElementById('page-form').addEventListener('submit', function () { document.getElementById('body-input').value = JSON.stringify(ed.serialize()); });
+})();
+</script>
+<%- include('_foot') %>

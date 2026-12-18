@@ -1,0 +1,7 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Pages</h1>
+<form method="post" action="/admin/pages/new" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><input name="title" placeholder="New page title" required><button class="btn btn-primary">+ New page</button></form></div>
+<table class="table"><thead><tr><th>Title</th><th>Address</th><th>Last changed</th></tr></thead><tbody>
+<% pages.forEach(function (p) { %><tr><td><a class="strong" href="/admin/pages/<%= p.id %>"><%= p.title %></a></td><td><a href="/<%= p.slug %>" target="_blank">/<%= p.slug %> ↗</a></td><td class="small muted"><%= fmtDateTime(p.updated_at) %></td></tr><% }) %>
+</tbody></table>
+<%- include('_foot') %>

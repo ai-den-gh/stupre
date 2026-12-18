@@ -1,0 +1,144 @@
+// End-to-end checks of the publishing rules. Runs the real server against a throwaway database.
+// Run with: npm test
+const { test, before, after } = require('node:test');
+const assert = require('node:assert');
+const { spawn, execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+const ROOT = path.join(__dirname, '..');
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'paper-test-'));
+const PORT = 3900 + Math.floor(Math.random() * 90);
+const B = `http://localhost:${PORT}`;
+const env = { ...process.env, DATA_DIR, PORT: String(PORT), NODE_ENV: 'test', GOOGLE_CLIENT_ID: '', GOOGLE_CLIENT_SECRET: '', ADMIN_EMAILS: '' };
+let server;
+
+before(async () => {
+  execFileSync(process.execPath, ['scripts/seed.js'], { cwd: ROOT, env, stdio: 'ignore' });
+  server = spawn(process.execPath, ['src/server.js'], { cwd: ROOT, env, stdio: 'ignore' });
+  for (let i = 0; i < 50; i++) {
+    try { await fetch(B + '/'); return; } catch { await new Promise((r) => setTimeout(r, 100)); }
+  }
+  throw new Error('server did not start');
+});
+after(() => { server.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true }); });
+
+const db = () => new (require('node:sqlite').DatabaseSync)(path.join(DATA_DIR, 'paper.db'));
+const q = (sql, ...p) => { const d = db(); try { return d.prepare(sql).get(...p); } finally { d.close(); } };
+
+// A signed-in browser: keeps its cookie and CSRF token.
+async function as(email) {
+  const s = { cookie: '', token: '' };
+  const keep = (r) => { const c = r.headers.get('set-cookie'); if (c) s.cookie = c.split(';')[0]; return r; };
+  s.get = (url) => fetch(B + url, { headers: { cookie: s.cookie }, redirect: 'manual' }).then(keep);
+  s.post = (url, data) => fetch(B + url, {
+    method: 'POST', redirect: 'manual',
+    headers: { cookie: s.cookie, 'content-type': 'application/x-www-form-urlencoded', 'x-csrf-token': s.token },
+    body: new URLSearchParams({ _csrf: s.token, ...data }),
+  }).then(keep);
+  const page = await (await s.get('/admin/login')).text();
+  s.token = /name="_csrf" value="([^"]+)/.exec(page)[1];
+  if (email) {
+    const id = q('SELECT id FROM users WHERE email = ?', email).id;
+    await s.post('/admin/login/dev', { user_id: id, next: '/admin' });
+    const dash = await (await s.get('/admin')).text();
+    s.token = /name="csrf" content="([^"]+)/.exec(dash)[1];
+  }
+  return s;
+}
+const where = (r) => r.headers.get('location') || '';
+const fields = (title, sectionSlug, personId) => ({
+  title, section_id: q('SELECT id FROM sections WHERE slug = ?', sectionSlug).id, 'authors[]': personId,
+  body: JSON.stringify([{ id: 'a', type: 'paragraph', html: 'Body text <script>bad()</script>' }]),
+});
+
+test('public pages load', async () => {
+  for (const u of ['/', '/news', '/opinion', '/staff', '/print', '/multimedia', '/search?q=board', '/about', '/contact', '/feed.xml', '/sitemap.xml']) {
+    assert.strictEqual((await fetch(B + u)).status, 200, u);
+  }
+  assert.strictEqual((await fetch(B + '/no-such-page')).status, 404);
+});
+
+test('drafts, review, changes and publishing follow the roles', async () => {
+  const ava = await as('ava@example.edu');
+  const avaPerson = q("SELECT person_id FROM users WHERE email = 'ava@example.edu'").person_id;
+  const id = where(await ava.post('/admin/stories/new', {})).split('/').pop();
+  const f = fields('Workflow test story', 'news', avaPerson);
+
+  assert.strictEqual((await ava.post(`/admin/stories/${id}`, { ...f, action: 'publish' })).status, 403, 'contributor cannot publish');
+  assert.match(where(await ava.post(`/admin/stories/${id}`, { ...f, action: 'submit' })), /submitted/);
+  assert.strictEqual((await ava.post(`/admin/stories/${id}`, { ...f, action: 'save' })).status, 403, 'locked while in review');
+
+  const priya = await as('priya@example.edu'); // opinion editor
+  assert.strictEqual((await priya.post(`/admin/stories/${id}`, { action: 'publish' })).status, 403, 'other section editor cannot publish');
+
+  const adviser = await as('adviser@example.edu'); // admin, publishing off by default
+  assert.strictEqual((await adviser.post(`/admin/stories/${id}`, { action: 'publish' })).status, 403, 'admin cannot publish by default');
+
+  const daniel = await as('daniel@example.edu'); // news editor
+  assert.match(where(await daniel.post(`/admin/stories/${id}`, { ...f, action: 'request_changes', note: 'Add a source' })), /changes/);
+  assert.strictEqual(q('SELECT COUNT(*) AS n FROM emails WHERE to_email = ? AND subject LIKE ?', 'ava@example.edu', '%Changes requested%').n, 1);
+  assert.match(where(await daniel.post(`/admin/stories/${id}`, { ...f, action: 'publish' })), /published/);
+
+  const s = q('SELECT * FROM stories WHERE id = ?', id);
+  assert.strictEqual(s.status, 'published');
+  assert.ok(!s.body.includes('<script'), 'body is sanitized');
+  assert.strictEqual((await fetch(`${B}/news/${s.slug}`)).status, 200);
+  const log = q("SELECT group_concat(to_status, ',') AS l FROM status_log WHERE story_id = ?", id).l;
+  assert.strictEqual(log, 'draft,review,changes,published');
+
+  assert.match(where(await daniel.post(`/admin/stories/${id}`, { action: 'unpublish' })), /unpublished/);
+  assert.strictEqual((await fetch(`${B}/news/${s.slug}`)).status, 404);
+  assert.strictEqual((await daniel.post(`/admin/stories/${id}/delete`, {})).status, 403, 'only admins delete');
+});
+
+test('a section editor cannot publish by moving a story into another section', async () => {
+  const daniel = await as('daniel@example.edu');
+  const person = q("SELECT person_id FROM users WHERE email = 'daniel@example.edu'").person_id;
+  const id = where(await daniel.post('/admin/stories/new', {})).split('/').pop();
+  const r = await daniel.post(`/admin/stories/${id}`, { ...fields('Sneaky sports story', 'sports', person), action: 'publish' });
+  assert.notStrictEqual(q('SELECT status FROM stories WHERE id = ?', id).status, 'published');
+  assert.ok(r.status === 403 || /error=/.test(where(r)));
+});
+
+test('scheduled stories publish when due', async () => {
+  const maya = await as('maya@example.edu');
+  const id = q("SELECT id FROM stories WHERE status = 'scheduled'").id;
+  const d = db(); d.prepare("UPDATE stories SET publish_at = '2020-01-01T00:00:00.000Z' WHERE id = ?").run(id); d.close();
+  // The server checks every 30 s; call the same function directly against the test database.
+  execFileSync(process.execPath, ['-e', "require('./src/stories').publishDue()"], { cwd: ROOT, env });
+  assert.strictEqual(q('SELECT status FROM stories WHERE id = ?', id).status, 'published');
+  assert.strictEqual((await maya.get('/admin')).status, 200);
+});
+
+test('admin-only and editor-only pages are protected', async () => {
+  const ava = await as('ava@example.edu');
+  for (const u of ['/admin/homepage', '/admin/sections', '/admin/users', '/admin/inbox']) assert.strictEqual((await ava.get(u)).status, 403, u);
+  const maya = await as('maya@example.edu');
+  assert.strictEqual((await maya.get('/admin/homepage')).status, 200);
+  assert.strictEqual((await maya.get('/admin/users')).status, 403);
+  const anon = await as(null);
+  assert.match(where(await anon.get('/admin/stories')), /\/admin\/login/);
+});
+
+test('forms need a CSRF token', async () => {
+  const maya = await as('maya@example.edu');
+  const r = await fetch(B + '/admin/stories/new', { method: 'POST', headers: { cookie: maya.cookie }, redirect: 'manual' });
+  assert.strictEqual(r.status, 403);
+});
+
+test('alumni lose admin access', async () => {
+  const sam = await as('sam@example.edu');
+  assert.strictEqual((await sam.get('/admin')).status, 200);
+  const d = db(); d.prepare("UPDATE people SET status = 'alumni' WHERE id = (SELECT person_id FROM users WHERE email = 'sam@example.edu')").run(); d.close();
+  assert.match(where(await sam.get('/admin')), /login/);
+  assert.strictEqual((await fetch(B + '/author/sam-whitfield')).status, 200, 'author page stays up');
+});
+
+test('tip form saves messages and limits floods', async () => {
+  const v = await as(null);
+  for (let i = 0; i < 5; i++) assert.strictEqual((await v.post('/contact', { message: 'tip ' + i, type: 'tip' })).status, 200);
+  assert.strictEqual((await v.post('/contact', { message: 'one too many' })).status, 429);
+  assert.ok(q("SELECT COUNT(*) AS n FROM tips WHERE message LIKE 'tip %'").n >= 5);
+});

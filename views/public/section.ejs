@@ -1,0 +1,22 @@
+<%- include('../partials/head') %>
+<header class="page-head">
+  <h1><%= section.name %></h1>
+  <% if (section.description) { %><p class="page-intro"><%= section.description %></p><% } %>
+</header>
+<% if (pinned) { %>
+<article class="pinned <%= pinned.is_opinion ? 'is-opinion' : '' %>">
+  <% if (pinned.image) { %><a class="pinned-img" href="<%= pinned.url %>"><img src="<%= mediaUrl(pinned.image) %>" alt="<%= pinned.image.alt %>"></a><% } %>
+  <div><span class="kicker">Featured</span><h2 class="lead-hed"><a href="<%= pinned.url %>"><%= pinned.title %></a></h2>
+  <% if (pinned.dek) { %><p class="lead-dek"><%= pinned.dek %></p><% } %>
+  <div class="meta"><%- include('../partials/byline', { s: pinned }) %> <time><%= fmtDate(pinned.published_at) %></time></div></div>
+</article>
+<% } %>
+<div class="with-sidebar">
+  <div>
+    <div class="grid-3"><% stories.forEach(function (s) { %><%- include('../partials/card', { s: s }) %><% }) %></div>
+    <% if (!stories.length && !pinned) { %><p class="empty">No stories here yet.</p><% } %>
+    <%- include('../partials/pager') %>
+  </div>
+  <aside class="sidebar"><%- include('../partials/mostread', { list: mostRead, heading: 'Most read in ' + section.name }) %></aside>
+</div>
+<%- include('../partials/foot') %>

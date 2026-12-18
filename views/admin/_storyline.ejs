@@ -1,0 +1,3 @@
+<li><a href="/admin/stories/<%= s.id %>"><%= s.title || 'Untitled' %></a>
+<span class="muted"><%= s.section_name || 'No section' %><% if (s.authors && s.authors.length) { %> · <%= s.authors.map(function (a) { return a.name; }).join(', ') %><% } %></span>
+<span class="pill pill-<%= s.status %>"><%= STATUS_LABELS[s.status] %></span></li>

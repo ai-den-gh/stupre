@@ -1,0 +1,29 @@
+<%- include('_head') %>
+<div class="page-top">
+  <h1>Stories <span class="count-plain"><%= total %></span></h1>
+  <form method="post" action="/admin/stories/new"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-primary">+ New story</button></form>
+</div>
+<form class="filters" method="get">
+  <input type="search" name="q" value="<%= f.q %>" placeholder="Search headlines">
+  <select name="status"><option value="">All statuses</option><% Object.keys(STATUS_LABELS).forEach(function (k) { %><option value="<%= k %>" <%= f.status === k ? 'selected' : '' %>><%= STATUS_LABELS[k] %></option><% }) %></select>
+  <select name="section"><option value="">All sections</option><% sections.forEach(function (s) { %><option value="<%= s.id %>" <%= String(f.section) === String(s.id) ? 'selected' : '' %>><%= s.name %></option><% }) %></select>
+  <% if (atLeast(user, 'section_editor')) { %><select name="author"><option value="">All authors</option><% people.forEach(function (p) { %><option value="<%= p.id %>" <%= String(f.author) === String(p.id) ? 'selected' : '' %>><%= p.name %></option><% }) %></select><% } %>
+  <button class="btn">Filter</button> <a href="/admin/stories" class="muted">Clear</a>
+</form>
+<table class="table">
+  <thead><tr><th>Headline</th><th>Section</th><th>Authors</th><th>Status</th><th>Last changed</th></tr></thead>
+  <tbody>
+  <% rows.forEach(function (s) { %>
+  <tr>
+    <td><a href="/admin/stories/<%= s.id %>" class="strong"><%= s.title || 'Untitled' %></a><% if (s.status === 'published') { %> <a href="<%= s.url %>" target="_blank" class="muted small">View ↗</a><% } %></td>
+    <td><%= s.section_name || '—' %></td>
+    <td><%= s.authors.map(function (a) { return a.name; }).join(', ') || '—' %></td>
+    <td><span class="pill pill-<%= s.status %>"><%= STATUS_LABELS[s.status] %></span><% if (s.status === 'scheduled') { %><div class="small muted"><%= fmtDateTime(s.publish_at) %></div><% } %></td>
+    <td class="small muted"><%= fmtDateTime(s.modified_at) %></td>
+  </tr>
+  <% }) %>
+  <% if (!rows.length) { %><tr><td colspan="5" class="muted">No stories match.</td></tr><% } %>
+  </tbody>
+</table>
+<% if (pager.pages > 1) { %><nav class="pager"><% for (let i = 1; i <= pager.pages; i++) { const qs = new URLSearchParams(Object.assign({}, f, { page: i })).toString(); %><a class="<%= i === pager.page ? 'on' : '' %>" href="?<%= qs %>"><%= i %></a><% } %></nav><% } %>
+<%- include('_foot') %>

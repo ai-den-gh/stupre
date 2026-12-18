@@ -1,0 +1,51 @@
+<%- include('../partials/head') %>
+<% if (preview) { %><div class="preview-bar">Preview: this is how readers will see it. Status: <strong><%= STATUS_LABELS[story.status] %></strong>. <a href="/admin/stories/<%= story.id %>">Back to editor</a></div><% } %>
+<article class="article <%= story.is_opinion ? 'is-opinion' : '' %>">
+  <header class="article-head">
+    <% if (story.is_opinion) { %><a class="kicker opinion-label" href="/<%= story.section_slug %>">Opinion<%= story.opinion_role ? ' · ' + story.opinion_role : '' %></a>
+    <% } else if (story.section_name) { %><a class="kicker" href="/<%= story.section_slug %>"><%= story.section_name %></a><% } %>
+    <h1 class="article-hed"><%= story.title %></h1>
+    <% if (story.dek) { %><p class="article-dek"><%= story.dek %></p><% } %>
+    <div class="article-meta">
+      <%- include('../partials/byline', { s: story }) %>
+      <% if (story.published_at) { %><time datetime="<%= story.published_at %>"><%= fmtDate(story.published_at) %></time><% } %>
+      <% if (story.updated_at) { %><span class="updated">Updated <time datetime="<%= story.updated_at %>"><%= fmtDateTime(story.updated_at) %></time></span><% } %>
+    </div>
+  </header>
+  <% if (story.image) { %><%- figure(story.image, '', 'featured') %><% } %>
+  <div class="with-sidebar article-layout">
+    <div class="article-body">
+      <%- bodyHtml %>
+      <% if (story.corrections.length) { %>
+      <section class="corrections" aria-label="Corrections">
+        <% story.corrections.forEach(function (c) { %><p><strong>Correction, <%= fmtDate(c.created_at) %>:</strong> <%= c.text %></p><% }) %>
+      </section>
+      <% } %>
+      <% if (story.tags.length) { %><div class="tags"><% story.tags.forEach(function (t) { %><a href="/tag/<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div><% } %>
+    </div>
+    <aside class="sidebar">
+      <% story.authors.forEach(function (a) { const ph = getMedia(a.photo_id); %>
+      <section class="sidebar-box author-box">
+        <% if (ph) { %><img src="<%= mediaUrl(ph, true) %>" alt="<%= a.name %>"><% } %>
+        <div><a href="/author/<%= a.slug %>" class="author-name"><%= a.name %></a><div class="muted"><%= a.title %></div></div>
+        <% if (a.bio) { %><p><%= a.bio %></p><% } %>
+      </section>
+      <% }) %>
+      <section class="sidebar-box share">
+        <h2 class="box-title">Share</h2>
+        <% const shareUrl = (process.env.BASE_URL || '') + story.url; %>
+        <a target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=<%= encodeURIComponent(shareUrl) %>">Facebook</a>
+        <a target="_blank" rel="noopener" href="https://x.com/intent/post?url=<%= encodeURIComponent(shareUrl) %>&text=<%= encodeURIComponent(story.title) %>">X</a>
+        <a href="mailto:?subject=<%= encodeURIComponent(story.title) %>&body=<%= encodeURIComponent(shareUrl) %>">Email</a>
+        <button type="button" class="linklike" onclick="navigator.clipboard.writeText(location.href);this.textContent='Copied!'">Copy link</button>
+      </section>
+      <%- include('../partials/mostread', { list: mostRead, heading: 'Most read' }) %>
+    </aside>
+  </div>
+  <% if (related.length) { %>
+  <section class="related"><h2 class="row-title">More from <%= story.section_name %></h2>
+    <div class="grid-3"><% related.forEach(function (s) { %><%- include('../partials/card', { s: s, noDek: true }) %><% }) %></div>
+  </section>
+  <% } %>
+</article>
+<%- include('../partials/foot') %>

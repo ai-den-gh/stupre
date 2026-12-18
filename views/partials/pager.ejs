@@ -1,0 +1,7 @@
+<% if (pager && pager.pages > 1) { const q = typeof query !== 'undefined' ? query : ''; %>
+<nav class="pager" aria-label="Pages">
+  <% if (pager.page > 1) { %><a href="?<%= q %>page=<%= pager.page - 1 %>">← Newer</a><% } %>
+  <% for (let i = 1; i <= pager.pages; i++) { %><% if (i === pager.page) { %><span class="current" aria-current="page"><%= i %></span><% } else if (i <= 2 || i > pager.pages - 2 || Math.abs(i - pager.page) <= 2) { %><a href="?<%= q %>page=<%= i %>"><%= i %></a><% } else if (Math.abs(i - pager.page) === 3) { %><span>…</span><% } %><% } %>
+  <% if (pager.page < pager.pages) { %><a href="?<%= q %>page=<%= pager.page + 1 %>">Older →</a><% } %>
+</nav>
+<% } %>

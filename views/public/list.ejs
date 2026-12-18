@@ -1,0 +1,12 @@
+<%- include('../partials/head') %>
+<header class="page-head">
+  <h1><%= heading %></h1>
+  <% if (typeof intro !== 'undefined') { %><p class="page-intro"><%= intro %></p><% } %>
+  <% if (typeof searchPage !== 'undefined') { %>
+  <form action="/search" class="search-big" role="search"><label class="sr" for="sq">Search stories</label><input id="sq" type="search" name="q" value="<%= q %>" placeholder="Search stories" autofocus><button class="btn btn-accent">Search</button></form>
+  <% if (q) { %><p class="muted"><%= stories.length ? '' : 'No stories matched “' + q + '”.' %></p><% } %>
+  <% } %>
+</header>
+<div class="grid-4"><% stories.forEach(function (s) { %><%- include('../partials/card', { s: s, showSection: true }) %><% }) %></div>
+<%- include('../partials/pager', { query: typeof q !== 'undefined' && q ? 'q=' + encodeURIComponent(q) + '&' : '' }) %>
+<%- include('../partials/foot') %>
