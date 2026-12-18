@@ -98,21 +98,45 @@ function applyFields(story, b, user, { touchUpdated = false } = {}) {
   const authors = [].concat(b['authors[]'] || b.authors || []).map((x) => parseInt(x, 10)).filter(Boolean);
   const tags = String(b.tags || '').split(',').map((t) => t.trim().toLowerCase().replace(/^#/, '')).filter(Boolean).slice(0, 20);
   const opinionSection = sectionId && get("SELECT 1 AS x FROM sections WHERE id = ? AND slug = 'opinion'", sectionId);
+  const t = now();
   tx(() => {
     run(`UPDATE stories SET title = ?, slug = ?, dek = ?, body = ?, body_text = ?, section_id = ?, featured_image_id = ?, format = ?,
-      is_opinion = ?, opinion_role = ?, seo_title = ?, seo_description = ?, publish_at = COALESCE(?, publish_at), modified_at = ?,
-      updated_at = CASE WHEN ? THEN ? ELSE updated_at END WHERE id = ?`,
+      is_opinion = ?, opinion_role = ?, seo_title = ?, seo_description = ?, publish_at = CASE WHEN ? THEN ? ELSE publish_at END, modified_at = ?,
+      content_at = ?, content_by = ?, updated_at = CASE WHEN ? THEN ? ELSE updated_at END WHERE id = ?`,
     title, slug, String(b.dek || '').trim().slice(0, 500), JSON.stringify(blocks), U.blocksToText(blocks), sectionId,
     parseInt(b.featured_image_id, 10) || null, ['standard', 'gallery', 'video'].includes(b.format) ? b.format : 'standard',
     b.is_opinion || opinionSection ? 1 : 0, String(b.opinion_role || '').slice(0, 80),
     String(b.seo_title || '').slice(0, 200), String(b.seo_description || '').slice(0, 300),
-    U.fromLocalInput(b.publish_at), now(), touchUpdated ? 1 : 0, now(), story.id);
+    // Only editors see the publish time field; an empty field clears it.
+    b.publish_at !== undefined ? 1 : 0, U.fromLocalInput(b.publish_at), t, t, user.id, touchUpdated ? 1 : 0, t, story.id);
     run('DELETE FROM story_authors WHERE story_id = ?', story.id);
     [...new Set(authors)].forEach((pid, i) => run('INSERT INTO story_authors (story_id, person_id, position) VALUES (?, ?, ?)', story.id, pid, i));
     run('DELETE FROM story_tags WHERE story_id = ?', story.id);
-    for (const t of new Set(tags)) run('INSERT INTO story_tags (story_id, tag) VALUES (?, ?)', story.id, t);
+    for (const tag of new Set(tags)) run('INSERT INTO story_tags (story_id, tag) VALUES (?, ?)', story.id, tag);
   });
-  return null;
+  return t;
+}
+
+// The form fields as a revision snapshot, without saving them to the story.
+function formSnapshot(b) {
+  return JSON.stringify({
+    title: b.title, dek: b.dek, body: JSON.stringify(U.cleanBlocks(b.body)), section_id: parseInt(b.section_id, 10) || null,
+    featured_image_id: parseInt(b.featured_image_id, 10) || null, format: b.format, is_opinion: b.is_opinion ? 1 : 0, opinion_role: b.opinion_role,
+    seo_title: b.seo_title, seo_description: b.seo_description, authors: [].concat(b['authors[]'] || b.authors || []).map(Number),
+    tags: String(b.tags || '').split(',').map((x) => x.trim()).filter(Boolean),
+  });
+}
+
+// Did someone else change the text after this editor page was opened? Returns their name, or null.
+function conflictWith(story, b, user) {
+  if (!b.base_content || !story.content_at || story.content_at === b.base_content || story.content_by === user.id) return null;
+  const who = get('SELECT COALESCE(p.name, u.name, u.email) AS name FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.id = ?', story.content_by);
+  return who ? who.name : 'Someone';
+}
+// Keep the losing version so nothing typed is lost (one per person per story).
+function keepConflictCopy(story, b, user) {
+  run("DELETE FROM revisions WHERE story_id = ? AND kind = 'conflict' AND user_id = ?", story.id, user.id);
+  S.addRevision(story.id, user.id, 'conflict', formSnapshot(b));
 }
 
 function readyToPublish(story) {
@@ -140,6 +164,15 @@ router.post('/stories/:id', (req, res) => {
     run('UPDATE stories SET updated_at = ?, modified_at = ? WHERE id = ?', now(), now(), story.id);
     run("INSERT INTO status_log (story_id, from_status, to_status, note, user_id) VALUES (?, ?, ?, 'Correction added', ?)", story.id, story.status, story.status, req.user.id);
     return back('saved=correction');
+  }
+
+  // Stop if someone else changed the text since this page was opened.
+  if (['save', 'submit', 'schedule', 'publish', 'request_changes'].includes(action) && canEdit && b.title !== undefined) {
+    const other = conflictWith(get('SELECT * FROM stories WHERE id = ?', story.id), b, req.user);
+    if (other) {
+      keepConflictCopy(story, b, req.user);
+      return back('error=' + encodeURIComponent(`${other} changed this story after you opened it, so your changes weren’t saved. Your version is in Revision history (marked “Your unsaved version”). Compare the two and restore or copy what you need.`));
+    }
   }
 
   // Everything else saves the fields first (when allowed).
@@ -200,21 +233,21 @@ router.post('/stories/:id', (req, res) => {
 router.post('/stories/:id/autosave', (req, res) => {
   const story = storyOr404(req);
   if (!P.canEditStory(req.user, story)) return res.status(403).json({ error: 'You can’t edit this story.' });
+  const other = conflictWith(get('SELECT * FROM stories WHERE id = ?', story.id), req.body, req.user);
+  if (other) {
+    keepConflictCopy(story, req.body, req.user);
+    return res.status(409).json({ conflict: other });
+  }
   if (['published', 'scheduled'].includes(story.status)) {
-    const b = req.body;
-    const data = JSON.stringify({
-      title: b.title, dek: b.dek, body: JSON.stringify(U.cleanBlocks(b.body)), section_id: parseInt(b.section_id, 10) || null,
-      featured_image_id: parseInt(b.featured_image_id, 10) || null, format: b.format, is_opinion: b.is_opinion ? 1 : 0, opinion_role: b.opinion_role,
-      seo_title: b.seo_title, seo_description: b.seo_description, authors: [].concat(b['authors[]'] || b.authors || []).map(Number), tags: String(b.tags || '').split(',').map((t) => t.trim()).filter(Boolean),
-    });
+    const data = formSnapshot(req.body);
     run("DELETE FROM revisions WHERE story_id = ? AND kind = 'autosave'", story.id);
     S.addRevision(story.id, req.user.id, 'autosave', data);
     return res.json({ ok: true, held: true, at: now() });
   }
-  applyFields(story, req.body, req.user);
+  const at = applyFields(story, req.body, req.user);
   const last = get('SELECT created_at FROM revisions WHERE story_id = ? ORDER BY id DESC LIMIT 1', story.id);
   if (!last || Date.now() - new Date(last.created_at).getTime() > 5 * 60000) S.addRevision(story.id, req.user.id, 'auto');
-  res.json({ ok: true, at: now(), slug: get('SELECT slug FROM stories WHERE id = ?', story.id).slug });
+  res.json({ ok: true, at, content_at: at, slug: get('SELECT slug FROM stories WHERE id = ?', story.id).slug });
 });
 
 router.get('/stories/:id/preview', (req, res) => {

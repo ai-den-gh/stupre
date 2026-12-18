@@ -121,6 +121,14 @@ CREATE TABLE IF NOT EXISTS emails (
 CREATE TABLE IF NOT EXISTS sessions (sid TEXT PRIMARY KEY, data TEXT NOT NULL, expires INTEGER NOT NULL);
 `);
 
+// Small migrations for databases created by earlier versions.
+function addColumn(table, column, type) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+// When the story text was last changed, and by whom (used to stop two people overwriting each other).
+addColumn('stories', 'content_at', 'TEXT');
+addColumn('stories', 'content_by', 'INTEGER');
+
 const DEFAULT_SETTINGS = {
   site_name: 'PLSMS Student Press',
   tagline: 'The student newspaper',

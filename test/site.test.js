@@ -173,6 +173,49 @@ test('an admin can change the password', async () => {
   await post({ new_password: 'PLSMS', confirm_password: 'PLSMS' }); // put it back for other tests
 });
 
+test('two people editing at once: the second save is stopped and kept, not lost', async () => {
+  const ava = await as('ava@example.edu');
+  const daniel = await as('daniel@example.edu');
+  const avaPerson = q("SELECT person_id FROM users WHERE email = 'ava@example.edu'").person_id;
+  const id = where(await ava.post('/admin/stories/new', {})).split('/').pop();
+  // Ava puts it in News (so the News editor can open it), then both open the editor.
+  await ava.post(`/admin/stories/${id}`, { ...fields('First draft', 'news', avaPerson), action: 'save' });
+  const base = q('SELECT content_at FROM stories WHERE id = ?', id).content_at;
+  const f = (title) => ({ ...fields(title, 'news', avaPerson), base_content: base });
+  const auto = (who, data) => fetch(`${B}/admin/stories/${id}/autosave`, { method: 'POST', headers: { cookie: who.cookie, 'x-csrf-token': who.token, 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(data) });
+
+  let r = await auto(daniel, f('Daniel’s headline'));
+  assert.strictEqual(r.status, 200);
+  const danielAt = (await r.json()).content_at;
+
+  r = await auto(ava, f('Ava’s headline'));
+  assert.strictEqual(r.status, 409, 'Ava started from the old version');
+  assert.match((await r.json()).conflict, /Daniel Reyes/);
+  assert.strictEqual(q('SELECT title FROM stories WHERE id = ?', id).title, 'Daniel’s headline', 'Daniel’s work was not overwritten');
+  const kept = q("SELECT data FROM revisions WHERE story_id = ? AND kind = 'conflict'", id);
+  assert.match(kept.data, /Ava’s headline/, 'Ava’s version is kept in the history');
+
+  r = await ava.post(`/admin/stories/${id}`, { ...f('Ava’s headline'), action: 'save' });
+  assert.match(where(r), /error=.*changed%20this%20story/, 'manual save is stopped too');
+
+  // Saving from the latest version works, and the same person in two tabs is not a conflict.
+  r = await auto(daniel, { ...f('Daniel again'), base_content: danielAt });
+  assert.strictEqual(r.status, 200);
+  r = await auto(daniel, { ...f('Daniel from another tab'), base_content: danielAt });
+  assert.strictEqual(r.status, 200);
+});
+
+test('an editor can clear a publish time', async () => {
+  const daniel = await as('daniel@example.edu');
+  const person = q("SELECT person_id FROM users WHERE email = 'daniel@example.edu'").person_id;
+  const id = where(await daniel.post('/admin/stories/new', {})).split('/').pop();
+  await daniel.post(`/admin/stories/${id}`, { ...fields('Timed story', 'news', person), publish_at: '2031-05-01T08:00', action: 'save' });
+  assert.ok(q('SELECT publish_at FROM stories WHERE id = ?', id).publish_at);
+  await daniel.post(`/admin/stories/${id}`, { ...fields('Timed story', 'news', person), publish_at: '', action: 'save' });
+  assert.strictEqual(q('SELECT publish_at FROM stories WHERE id = ?', id).publish_at, null);
+});
+
+// Keep last: it locks out the test address.
 test('ten wrong passwords lock the address out for a while', async () => {
   const v = await as(null);
   for (let i = 0; i < 10; i++) await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'nope' + i });

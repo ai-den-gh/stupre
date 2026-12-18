@@ -3,6 +3,7 @@
 <form id="story-form" method="post" action="/admin/stories/<%= story.id %>" class="editor-layout <%= ro ? 'read-only' : '' %>" data-story="<%= story.id %>" data-status="<%= story.status %>">
   <input type="hidden" name="_csrf" value="<%= csrf %>">
   <input type="hidden" name="body" id="body-input">
+  <input type="hidden" name="base_content" id="base-content" value="<%= story.content_at || '' %>">
   <div class="editor-main">
     <div class="editor-top">
       <a href="/admin/stories" class="muted">← Stories</a>

@@ -5,7 +5,7 @@
   const bodyInput = document.getElementById('body-input');
   const state = document.getElementById('save-state');
   const csrf = document.querySelector('meta[name=csrf]').content;
-  let dirty = false, saving = false, submitting = false;
+  let dirty = false, saving = false, submitting = false, conflicted = false;
 
   const editor = BlockEditor(document.getElementById('block-editor'), {
     blocks: E.blocks, media: E.media, readOnly: E.readOnly, people: E.people,
@@ -27,7 +27,7 @@
   }
 
   async function autosave() {
-    if (!dirty || saving || E.readOnly) return true;
+    if (!dirty || saving || E.readOnly || conflicted) return true;
     saving = true; sync();
     const fd = new FormData(form);
     fd.delete('action');
@@ -35,7 +35,9 @@
     try {
       const r = await fetch(`/admin/stories/${E.storyId}/autosave`, { method: 'POST', body: new URLSearchParams(fd), headers: { 'x-csrf-token': csrf } });
       const j = await r.json();
+      if (r.status === 409) { showConflict(j.conflict); return false; }
       if (!r.ok) throw new Error(j.error || 'Save failed');
+      if (j.content_at) document.getElementById('base-content').value = j.content_at;
       dirty = false;
       const t = new Date(j.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
       state.textContent = j.held ? `Edits kept as a draft at ${t}. Click “Update live story” to make them live.` : `Saved ${t}`;
@@ -46,6 +48,18 @@
     } finally { saving = false; }
   }
   setInterval(autosave, 10000);
+
+  // Someone else saved this story while it was open here: stop autosaving and say what happened.
+  function showConflict(who) {
+    conflicted = true;
+    state.textContent = 'Autosave stopped';
+    if (document.getElementById('conflict-note')) return;
+    const note = h('p', { class: 'flash error', id: 'conflict-note', role: 'alert' },
+      `${who} saved changes to this story while you had it open, so autosave stopped to avoid overwriting them. Your latest version is kept in `,
+      h('a', { href: `/admin/stories/${E.storyId}/revisions`, target: '_blank' }, 'Revision history'), '. ',
+      h('a', { href: location.pathname }, 'Reload to see their version'), '.');
+    document.querySelector('.editor-top').after(note);
+  }
 
   document.getElementById('preview-btn').onclick = async () => {
     const w = window.open('about:blank', '_blank');

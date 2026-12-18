@@ -6,7 +6,7 @@
   <% revs.forEach(function (r) { %>
   <tr>
     <td class="small"><%= fmtDateTime(r.created_at) %></td><td><%= r.who || '—' %></td>
-    <td><span class="pill"><%= { save: 'Saved', auto: 'Autosave', autosave: 'Unsaved edits (live story)', 'before-restore': 'Before restore' }[r.kind] || r.kind %></span></td>
+    <td><span class="pill"><%= { save: 'Saved', auto: 'Autosave', autosave: 'Unsaved edits (live story)', 'before-restore': 'Before restore', conflict: 'Your unsaved version (someone else saved first)' }[r.kind] || r.kind %></span></td>
     <td><strong><%= r.title || 'Untitled' %></strong> <span class="muted small">(<%= r.words %> words)</span><div class="small muted"><%= r.preview %>…</div></td>
     <td><% if (canEdit) { %><form method="post" action="/admin/stories/<%= story.id %>/revisions/<%= r.id %>/restore" onsubmit="return confirm('Restore this version? The current version is kept in the history.')"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-small">Restore</button></form><% } %></td>
   </tr>
