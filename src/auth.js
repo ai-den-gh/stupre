@@ -57,15 +57,25 @@ if (!get("SELECT value FROM settings WHERE key = 'password_hash'")) setPassword(
 const passwordLoginEnabled = () => getSettings().password_login !== '0';
 const passwordIsDefault = () => checkPassword(DEFAULT_PASSWORD);
 
-// Lock out an address after 10 wrong passwords in 15 minutes.
+// Lock out an address after 10 wrong passwords in 15 minutes. Someone guessing from many addresses
+// is caught by a second, site-wide limit: after 50 wrong passwords from anywhere in 15 minutes,
+// password sign-in pauses for everyone until the window passes. (Google sign-in keeps working.)
+const WINDOW = 15 * 60000, PER_ADDRESS = 10, SITE_WIDE = 50;
 const attempts = new Map();
+let siteFailures = [];
 function tooManyAttempts(ip) {
   const t = Date.now();
-  const list = (attempts.get(ip) || []).filter((x) => t - x < 15 * 60000);
+  const list = (attempts.get(ip) || []).filter((x) => t - x < WINDOW);
   attempts.set(ip, list);
-  return list.length >= 10;
+  siteFailures = siteFailures.filter((x) => t - x < WINDOW);
+  if (siteFailures.length >= SITE_WIDE) return 'busy';
+  return list.length >= PER_ADDRESS ? 'locked' : null;
 }
-function recordFailure(ip) { (attempts.get(ip) || attempts.set(ip, []).get(ip)).push(Date.now()); }
+function recordFailure(ip) {
+  (attempts.get(ip) || attempts.set(ip, []).get(ip)).push(Date.now());
+  siteFailures.push(Date.now());
+  if (siteFailures.length === SITE_WIDE) console.warn('[security] 50 wrong staff passwords in 15 minutes; password sign-in paused. Someone may be guessing it.');
+}
 setInterval(() => { const t = Date.now(); for (const [k, v] of attempts) if (v.every((x) => t - x > 15 * 60000)) attempts.delete(k); }, 15 * 60000).unref();
 
 // Load the signed-in user on every request. Users whose staff profile is set to alumni lose access.
@@ -136,11 +146,13 @@ router.post('/login/password', async (req, res) => {
   if (!passwordLoginEnabled()) return res.status(404).send('Not found');
   const email = String(req.body.email || '').trim();
   const back = (err) => res.redirect(`/admin/login?error=${err}&email=${encodeURIComponent(email)}&next=${encodeURIComponent(safeNext(req.body.next))}`);
-  if (tooManyAttempts(req.ip)) return back('locked');
-  if (!checkPassword(req.body.password)) { recordFailure(req.ip); return back('password'); }
+  const blocked = tooManyAttempts(req.ip);
+  if (blocked) return back(blocked);
+  // Wrong password and unknown email give the same answer, so a guesser can't tell when the password is right.
+  if (!checkPassword(req.body.password)) { recordFailure(req.ip); return back('nomatch'); }
   const found = email && findOrBootstrap(email, '');
   const u = found && get(`SELECT u.* FROM users u LEFT JOIN people p ON p.id = u.person_id WHERE u.id = ? AND u.active = 1 AND (p.status IS NULL OR p.status != 'alumni')`, found.id);
-  if (!u) { recordFailure(req.ip); return back('nouser'); }
+  if (!u) { recordFailure(req.ip); return back('nomatch'); }
   await signIn(req, u);
   res.redirect(safeNext(req.body.next));
 });
@@ -182,6 +194,8 @@ router.get('/auth/google/callback', async (req, res) => {
     if (domain && claims.hd !== domain) return res.redirect('/admin/login?error=domain');
     const u = findOrBootstrap(claims.email, claims.name);
     if (!u || !u.active) return res.redirect('/admin/login?error=nouser');
+    const person = u.person_id && get('SELECT status FROM people WHERE id = ?', u.person_id);
+    if (person && person.status === 'alumni') return res.redirect('/admin/login?error=alumni');
     if (!u.name && claims.name) run('UPDATE users SET name = ? WHERE id = ?', claims.name, u.id);
     await signIn(req, u);
     res.redirect(saved.next);

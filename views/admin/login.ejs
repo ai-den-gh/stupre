@@ -7,9 +7,11 @@
   <h1><%= settings.site_name %></h1>
   <p class="muted">Staff sign-in</p>
   <% if (error) { %><p class="flash error" role="alert"><%= {
-    password: 'That password isn’t right.',
+    nomatch: 'That email and password don’t work. Check both, or ask the adviser or web editor to add your email.',
     nouser: 'That email doesn’t have an account. Ask the adviser or web editor to add you.',
     locked: 'Too many wrong tries. Wait 15 minutes and try again.',
+    busy: 'Password sign-in is paused for 15 minutes after many wrong tries on the site. Try again later, or use Google sign-in if your paper has it.',
+    alumni: 'Your staff profile is marked as graduated, so this account can no longer sign in.',
     domain: 'Use your school Google account.', state: 'Sign-in expired. Try again.', google: 'Google sign-in failed. Try again.'
   }[error] || 'Sign-in failed.' %></p><% } %>
   <% if (password) { %>

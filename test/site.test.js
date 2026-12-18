@@ -163,9 +163,9 @@ test('tip form saves messages and limits floods', async () => {
 test('staff sign in with their email and the shared password', async () => {
   const v = await as(null);
   let r = await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'wrong' });
-  assert.match(where(r), /error=password/);
+  assert.match(where(r), /error=nomatch/);
   r = await v.post('/admin/login/password', { email: 'nobody@example.edu', password: 'PLSMS' });
-  assert.match(where(r), /error=nouser/, 'unknown email is refused even with the right password');
+  assert.match(where(r), /error=nomatch/, 'unknown email is refused, with the same message as a wrong password');
   r = await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'PLSMS' });
   assert.strictEqual(where(r), '/admin');
   assert.strictEqual((await v.get('/admin')).status, 200);
@@ -181,7 +181,7 @@ test('an admin can change the password', async () => {
   assert.match((await post({ new_password: 'longer-secret', confirm_password: 'different' })).headers.get('location'), /error=/, 'must match');
   assert.match((await post({ new_password: 'longer-secret', confirm_password: 'longer-secret' })).headers.get('location'), /saved=settings/);
   const old = await as(null);
-  assert.match(where(await old.post('/admin/login/password', { email: 'maya@example.edu', password: 'PLSMS' })), /error=password/);
+  assert.match(where(await old.post('/admin/login/password', { email: 'maya@example.edu', password: 'PLSMS' })), /error=nomatch/);
   const fresh = await as('maya@example.edu', 'longer-secret');
   assert.strictEqual((await fresh.get('/admin')).status, 200);
   // Contributors can't change it.
@@ -385,4 +385,18 @@ test('ten wrong passwords lock the address out for a while', async () => {
   for (let i = 0; i < 10; i++) await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'nope' + i });
   const r = await v.post('/admin/login/password', { email: 'maya@example.edu', password: 'PLSMS' });
   assert.match(where(r), /error=locked/, 'even the right password is refused while locked');
+});
+
+// Keep after the address lockout: it pauses password sign-in for the whole site.
+test('guessing from many addresses trips a site-wide pause', async () => {
+  const v = await as(null);
+  const from = (ip, password) => fetch(B + '/admin/login/password', {
+    method: 'POST', redirect: 'manual',
+    headers: { cookie: v.cookie, 'content-type': 'application/x-www-form-urlencoded', 'x-forwarded-for': ip },
+    body: new URLSearchParams({ _csrf: v.token, email: 'maya@example.edu', password }),
+  });
+  // 50 wrong guesses, 5 from each of 10 addresses: no single address gets locked...
+  for (let a = 0; a < 10; a++) for (let i = 0; i < 5; i++) await from(`10.0.0.${a}`, 'guess' + i);
+  // ...but 50 in all pauses password sign-in for everyone, right password or not.
+  assert.match(where(await from('10.9.9.9', 'PLSMS')), /error=busy/);
 });

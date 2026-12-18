@@ -58,7 +58,7 @@ The blueprint uses a paid plan, because the database and photos need a disk that
 
 ```bash
 docker build -t plsms-press .
-docker run -d --name press --restart unless-stopped -p 3000:3000 \
+docker run -d --name press --restart unless-stopped -p 127.0.0.1:3000:3000 \
   -v press-data:/data \
   -e BASE_URL=https://YOUR-DOMAIN \
   -e GOOGLE_CLIENT_ID=... -e GOOGLE_CLIENT_SECRET=... \
@@ -68,7 +68,7 @@ docker run -d --name press --restart unless-stopped -p 3000:3000 \
   plsms-press
 ```
 
-Put a web server that handles HTTPS in front of it, such as Caddy (`press.yourschool.org { reverse_proxy localhost:3000 }`). Everything the site stores is in the `press-data` volume.
+Put a web server that handles HTTPS in front of it, such as Caddy (`press.yourschool.org { reverse_proxy localhost:3000 }`). The `127.0.0.1:` part matters: it lets only that web server reach the site, so visitors can't go around HTTPS or fake their address to dodge the sign-in limits. Everything the site stores is in the `press-data` volume.
 
 ## 4. First sign-in
 
@@ -126,3 +126,4 @@ Before the web editor graduates:
 
 - `https://YOUR-DOMAIN/healthz` should show `{"ok":true}`.
 - The hosting logs list any missing settings at startup. They start with `[config] Missing`.
+- A log line starting `[security]` means someone made 50 wrong password guesses in 15 minutes, and password sign-in paused for 15 minutes. Change the staff password under **Users & site** afterwards.
