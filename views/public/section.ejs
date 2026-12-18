@@ -13,6 +13,7 @@
 <% } %>
 <div class="with-sidebar">
   <div>
+    <h2 class="sr">Latest stories</h2>
     <div class="grid-3"><% stories.forEach(function (s) { %><%- include('../partials/card', { s: s }) %><% }) %></div>
     <% if (!stories.length && !pinned) { %><p class="empty">No stories here yet.</p><% } %>
     <%- include('../partials/pager') %>

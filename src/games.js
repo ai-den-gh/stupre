@@ -54,6 +54,36 @@ function rng(seed) {
 }
 const normWord = (w) => String(w || '').toUpperCase().replace(/[^A-Z]/g, '');
 
+// Words random filler letters must never spell (ROT13, so the list isn't plain text in the code).
+const rot13 = (w) => w.replace(/[A-Z]/g, (ch) => String.fromCharCode(((ch.charCodeAt(0) - 52) % 26) + 65));
+const BLOCKED = ['SHPX', 'FUVG', 'PHAG', 'QVPX', 'PBPX', 'CVFF', 'GJNG', 'FYHG', 'JUBER', 'OVGPU', 'AVTTRE', 'AVTTN', 'SNT', 'CBEA', 'ENCR', 'GVGF', 'NAHF', 'CRAVF', 'IHYIN', 'QVYQB', 'XXX'].map(rot13);
+
+// True if a blocked word shows up anywhere in the grid, in any direction, using at least one
+// filler square. (An editor's own words are left alone: "grapes" won't trip the filter.)
+function hasBlockedWord(rows, isWord) {
+  const n = rows.length;
+  for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [-1, 1]]) {
+    for (let r0 = 0; r0 < n; r0++) {
+      for (let c0 = 0; c0 < n; c0++) {
+        // Only start lines at the grid's edge, so each line is read once.
+        if (r0 - dr >= 0 && r0 - dr < n && c0 - dc >= 0 && c0 - dc < n) continue;
+        const cells = [];
+        for (let r = r0, c = c0; r >= 0 && r < n && c >= 0 && c < n; r += dr, c += dc) cells.push([r, c]);
+        const line = cells.map(([r, c]) => rows[r][c]).join('');
+        for (const text of [line, [...line].reverse().join('')]) {
+          const at = text === line ? cells : [...cells].reverse();
+          for (const bad of BLOCKED) {
+            for (let i = text.indexOf(bad); i >= 0; i = text.indexOf(bad, i + 1)) {
+              if (at.slice(i, i + bad.length).some(([r, c]) => !isWord[r][c])) return true;
+            }
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
 // Directions: right, down, down-right, up-right (and their reverses when "hard" is on).
 const EASY = [[0, 1], [1, 0], [1, 1], [-1, 1]];
 const HARD = [...EASY, [0, -1], [-1, 0], [-1, -1], [1, -1]];
@@ -96,6 +126,7 @@ function buildWordSearch(wordsIn, size, { hard = false, seed = 1 } = {}) {
     if (!ok) continue;
     const ABC = 'ABCDEFGHIJKLMNOPRSTUWY'; // fewer rare letters so filler doesn't spell oddities as often
     const rows = grid.map((row) => row.map((ch) => ch || ABC[Math.floor(rand() * ABC.length)]).join(''));
+    if (hasBlockedWord(rows, grid.map((row) => row.map(Boolean)))) continue; // try another layout
     return { data: { size, hard, words: [...words].sort(), rows, placements }, errors: [] };
   }
   return { errors: ['Those words don’t all fit. Use a bigger grid or fewer or shorter words.'] };
@@ -188,4 +219,4 @@ function latestGames(limit = 12, offset = 0) {
   return all("SELECT * FROM games WHERE status = 'published' ORDER BY published_at DESC LIMIT ? OFFSET ?", limit, offset);
 }
 
-module.exports = { TYPES, cleanGame, cleanQuiz, buildWordSearch, parseCrosswordGrid, cleanCrossword, publicData, latestGames, normWord };
+module.exports = { hasBlockedWord, TYPES, cleanGame, cleanQuiz, buildWordSearch, parseCrosswordGrid, cleanCrossword, publicData, latestGames, normWord };

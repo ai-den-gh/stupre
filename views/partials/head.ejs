@@ -47,7 +47,7 @@
       <% if (logo) { %><img src="<%= mediaUrl(logo) %>" alt="<%= settings.site_name %>"><% } else { %><%= settings.site_name %><% } %>
     </a>
     <div class="masthead-tools">
-      <form action="/search" method="get" class="search-mini" role="search">
+      <form action="/search" method="get" class="search-mini" role="search" aria-label="Site search">
         <label class="sr" for="hq">Search</label>
         <input id="hq" name="q" type="search" placeholder="Search">
       </form>

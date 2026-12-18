@@ -332,6 +332,13 @@ test('games: editors make puzzles, readers play them, broken puzzles never go li
   assert.deepStrictEqual(G.buildWordSearch(['headline', 'byline', 'scoop'], 10, { seed: 42 }).data.rows,
     G.buildWordSearch(['scoop', 'headline', 'byline'], 10, { seed: 42 }).data.rows, 'same words and seed give the same grid');
   assert.match(G.buildWordSearch(['newspapers', 'ab', 'cd'], 8).errors.join(' '), /three words|longer than the grid/);
+  // Random filler never spells a blocked word (sample: 'porn', ROT13 'CBEA'); an editor's own word is left alone.
+  const bad = 'CBEA'.replace(/[A-Z]/g, (ch) => String.fromCharCode(((ch.charCodeAt(0) - 52) % 26) + 65));
+  const flat = ['X' + bad, 'ABCDE', 'ABCDE', 'ABCDE', 'ABCDE'];
+  const none = flat.map((r) => [...r].map(() => false));
+  assert.ok(G.hasBlockedWord(flat, none));
+  assert.ok(!G.hasBlockedWord(flat, flat.map((r, i) => [...r].map((_, c) => i === 0 && c > 0))));
+  assert.ok(!G.hasBlockedWord(['ABCDE', 'FGHIJ', 'KLMNO', 'PRSTU', 'WYABC'], none));
   const xw = G.parseCrosswordGrid('ADORE\nR#T#S\nGATES\nU#E#A\nEARLY');
   assert.deepStrictEqual(xw.errors, []);
   assert.deepStrictEqual(xw.across.map((e) => e.num + e.answer), ['1ADORE', '4GATES', '5EARLY']);

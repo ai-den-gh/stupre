@@ -14,7 +14,8 @@
     <div class="empty-state"><h1>Welcome to <%= settings.site_name %></h1><p>No stories have been published yet. Staff can sign in at <a href="/admin">/admin</a>.</p></div>
     <% } %>
   </div>
-  <aside class="top-col" aria-label="Top stories">
+  <aside class="top-col" aria-labelledby="top-h">
+    <h2 class="sr" id="top-h">Top stories</h2>
     <% top.forEach(function (s, i) { %><%- include('../partials/card', { s: s, showSection: true, noImage: i > 0, noDek: i > 0, cls: 'top-card' }) %><% }) %>
   </aside>
 </div>

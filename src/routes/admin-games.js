@@ -28,7 +28,10 @@ function loadGame(req, res) {
 }
 
 function render(res, game, { errors = [], saved = false } = {}) {
-  const stories = all("SELECT id, title FROM stories WHERE status = 'published' ORDER BY published_at DESC LIMIT 60");
+  let stories = all("SELECT id, title FROM stories WHERE status = 'published' ORDER BY published_at DESC LIMIT 60");
+  // Keep stories an older quiz already links to, even if they've dropped off the recent list.
+  const linked = (game.parsed.questions || []).map((q) => q.story_id).filter((id) => id && !stories.some((x) => x.id === id));
+  if (linked.length) stories = stories.concat(all(`SELECT id, title FROM stories WHERE id IN (${linked.map(() => '?').join(',')})`, ...linked));
   res.render('admin/game-edit', { title: game.title || 'Game', game, d: game.parsed, xw: game.type === 'crossword' ? G.parseCrosswordGrid(game.parsed.gridText || '') : null, errors, saved, stories, TYPES: G.TYPES });
 }
 

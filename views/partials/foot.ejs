@@ -6,11 +6,11 @@
       <ul><li><a href="/about">About</a></li><li><a href="/staff">Staff</a></li><li><a href="/contact">Contact</a></li><li><a href="/print">Print archive</a></li></ul>
     </div>
     <div>
-      <h4>Sections</h4>
+      <h2>Sections</h2>
       <ul><% navSections.forEach(function (s) { %><li><a href="/<%= s.slug %>"><%= s.name %></a></li><% }) %><li><a href="/multimedia">Multimedia</a></li></ul>
     </div>
     <div>
-      <h4>Newsletter</h4>
+      <h2>Newsletter</h2>
       <form action="/newsletter" method="post" class="newsletter-form">
         <input type="hidden" name="_csrf" value="<%= csrf %>">
         <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -21,7 +21,7 @@
       <p><a href="/corrections-policy">Corrections policy</a></p>
     </div>
     <div>
-      <h4>Follow</h4>
+      <h2>Follow</h2>
       <ul><% socialLinks.forEach(function (l) { %><li><a href="<%= l.url %>" rel="noopener"><%= l.label %></a></li><% }) %><li><a href="/feed.xml">RSS feed</a></li></ul>
     </div>
   </div>
