@@ -53,9 +53,22 @@ function setupPage(res, problem) {
 <li>Also create a <strong>Blob</strong> store and connect it, for photos and PDFs.</li>
 <li>Open <strong>Deployments</strong>, and on the newest one choose <strong>⋯ → Redeploy</strong>. Settings only take effect after a redeploy.</li>
 </ol>
+${diagnostics()}
 <p style="color:#6b6b6b">Step-by-step instructions are in DEPLOY.md, under “Option C: Vercel”. Details of the error are in the project’s Logs.</p>
 </body>`);
 }
+// What this deployment can see, to tell "not connected" from "not redeployed" or "wrong environment".
+// Only setting NAMES are shown, never their values.
+function diagnostics() {
+  const names = Object.keys(process.env).filter((k) => /TURSO|LIBSQL|DATABASE|DB_|BLOB|STORAGE|POSTGRES|KV_|REDIS/i.test(k)).sort();
+  const commit = (process.env.VERCEL_GIT_COMMIT_SHA || '').slice(0, 7);
+  return `<h2 style="font-size:18px">What this deployment sees</h2><ul>
+<li>Environment: <strong>${util.esc(process.env.VERCEL_ENV || 'unknown')}</strong>${process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production' ? ' (settings added only for Production don’t apply here)' : ''}</li>
+${commit ? `<li>Built from commit <code>${util.esc(commit)}</code></li>` : ''}
+<li>Database and storage settings found: ${names.length ? names.map((n) => `<code>${util.esc(n)}</code>`).join(', ') : '<strong>none</strong>, so nothing is connected to this deployment yet, or it was connected after this deployment was built'}</li>
+</ul>`;
+}
+
 // Error text that's safe to show: no database addresses or tokens.
 const safeError = (e) => String((e && (e.code ? e.code + ': ' : '') + (e.message || '')) || e).replace(/(libsql|https?|wss?):\/\/\S+/g, '[address]').replace(/eyJ[\w.-]+/g, '[token]').slice(0, 300);
 
