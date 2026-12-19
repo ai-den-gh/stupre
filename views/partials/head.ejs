@@ -39,7 +39,7 @@
 <% if (banner) { %>
 <div class="breaking" <% if (banner.color) { %>style="background:<%= banner.color %>"<% } %>>
   <div class="wrap"><strong>Breaking</strong>
-  <% if (banner.link) { %><a href="<%= banner.link %>"><%= banner.text %></a><% } else { %><span><%= banner.text %></span><% } %></div>
+  <% if (banner.link) { %><a href="<%= banner.link %>" title="<%= banner.text %>"><%= banner.text %></a><% } else { %><span title="<%= banner.text %>"><%= banner.text %></span><% } %></div>
 </div>
 <% } %>
 <header class="masthead">

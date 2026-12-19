@@ -46,7 +46,10 @@ img { max-width: 100%; display: block; }
 
 /* Breaking news */
 .breaking { background: var(--accent); color: #fff; font: 500 15px var(--sans); }
-.breaking .wrap { padding-top: 10px; padding-bottom: 10px; display: flex; gap: 12px; align-items: center; }
+.breaking .wrap { padding-top: 10px; padding-bottom: 10px; display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+/* A long breaking-news line stays on one line and ends with "…" (the full text is in its tooltip). */
+.breaking .wrap > a, .breaking .wrap > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.breaking strong { flex: none; }
 .breaking strong { text-transform: uppercase; letter-spacing: .08em; font-size: 12px; background: rgba(0,0,0,.2); padding: 3px 8px; }
 .breaking a { text-decoration: underline; }
 
@@ -55,7 +58,8 @@ img { max-width: 100%; display: block; }
 /* A slim bar (date, search, dark mode, tip), then the nameplate on its own line with room to breathe. */
 .masthead-top { padding-top: 40px; padding-bottom: 34px; text-align: center; }
 .masthead-date { font: 500 13px var(--sans); color: var(--muted); }
-.nameplate { display: inline-block; font: 700 64px/1.05 var(--serif); font-variation-settings: 'opsz' 120; letter-spacing: 0; }
+/* Always one line: the name shrinks on narrow windows instead of wrapping. */
+.nameplate { display: inline-block; white-space: nowrap; font: 700 clamp(40px, 5vw, 64px)/1.05 var(--serif); font-variation-settings: 'opsz' 120; letter-spacing: 0; }
 .nameplate:hover { text-decoration: none; }
 .nameplate img { max-height: 84px; margin: 0 auto; }
 .masthead-tools { display: flex; justify-content: flex-end; gap: 10px; align-items: center; }
@@ -66,9 +70,11 @@ img { max-width: 100%; display: block; }
 :root[data-theme="dark"] .theme-icon::before { content: "☀"; }
 /* Section menu, with search and dark mode at the right. The menu stays centred on the page. */
 .nav-row { border-top: 1px solid var(--rule); }
-.nav-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding-top: 8px; padding-bottom: 8px; }
-.sections-nav { grid-column: 2; display: flex; justify-content: center; gap: 30px; font: 600 14px var(--sans); letter-spacing: .01em; }
-.nav-inner .masthead-tools { grid-column: 3; }
+/* The right column never gets narrower than search + dark mode; when space is short the menu shifts left. */
+.nav-inner { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); column-gap: 16px; align-items: center; padding-top: 8px; padding-bottom: 8px; }
+.sections-nav { grid-column: 2; display: flex; justify-content: center; gap: clamp(16px, 2.2vw, 30px); white-space: nowrap; font: 600 14px var(--sans); letter-spacing: .01em; }
+.nav-inner .masthead-tools { grid-column: 3; min-width: 0; }
+.nav-inner .search-mini input { width: clamp(100px, 12vw, 160px); }
 .sections-nav a.active { color: var(--accent-ink); }
 
 main.wrap { padding-top: 28px; padding-bottom: 48px; }

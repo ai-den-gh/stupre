@@ -3,7 +3,7 @@
 <h1>How to publish</h1>
 <p class="lead">Everything on the public site is changed from here. You’re signed in as <strong><%= ROLE_LABELS[user.role] %></strong>, so the parts that apply to you are marked <span class="you">you</span>.</p>
 
-<nav class="help-toc"><a href="#write">Write a story</a><a href="#photos">Photos</a><a href="#review">Review and publish</a><a href="#homepage">Homepage</a><a href="#fix">Fix a mistake</a><a href="#staff">Staff changes</a><a href="#trouble">If something goes wrong</a></nav>
+<nav class="help-toc"><a href="#write">Write a story</a><a href="#photos">Photos</a><a href="#review">Review and publish</a><a href="#homepage">Homepage</a><a href="#fix">Fix a mistake</a><a href="#staff">Staff changes</a><a href="#games">Games</a><a href="#polls">Polls</a><a href="#trouble">If something goes wrong</a></nav>
 
 <section id="write">
 <h2>1. Write a story <span class="you">you</span></h2>
@@ -85,6 +85,17 @@
   <li><strong>News quiz</strong>: up to 10 questions on recent stories. Mark the right answer with the round button and link the story, so readers who miss it can go read it.</li>
   <li><strong>Word search</strong>: type 3–20 words, one per line. The grid is made for you; <strong>Shuffle the layout</strong> if you don’t like it.</li>
   <li><strong>Mini crossword</strong>: type the answer grid with <code>#</code> for black squares, press <strong>Save draft</strong>, then write a clue for each word. Have someone else solve it before you publish.</li>
+</ul>
+</section>
+
+<section id="polls" class="<%= atLeast(user, 'section_editor') ? '' : 'not-mine' %>">
+<h2>8. Reader polls <% if (atLeast(user, 'section_editor')) { %><span class="you">you</span><% } %></h2>
+<ul>
+  <li>Under <strong>Polls</strong>, press <strong>New poll</strong>. Write a short question and 2–6 answers, one per line, then <strong>Open poll</strong>.</li>
+  <li>The newest open poll shows on the homepage. To show a poll under a story too, pick the story in <strong>Show under a story</strong>.</li>
+  <li>Readers vote once and see the results right away. Once anyone has voted, the answers are locked, so check spelling before opening.</li>
+  <li>Set <strong>Closes</strong> to end it automatically, or press <strong>Close poll</strong>. Closed polls keep showing their final results.</li>
+  <li>Polls are for fun and conversation, not a scientific survey: say so if you write about the results.</li>
 </ul>
 </section>
 
