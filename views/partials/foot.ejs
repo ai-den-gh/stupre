@@ -26,7 +26,7 @@
     </div>
   </div>
   <div class="wrap footer-bottom">
-    <span>Student-run since <%= settings.founded_year || '____' %>.</span>
+    <span><% if (settings.founded_year) { %>Student-run since <%= settings.founded_year %>.<% } else { %>Student-run.<% } %></span>
     <% if (settings.footer_text) { %><span><%= settings.footer_text %></span><% } %>
     <a href="/admin">Staff sign-in</a>
   </div>

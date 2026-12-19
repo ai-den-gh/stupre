@@ -91,7 +91,11 @@ figcaption { font: 13px/1.4 var(--sans); color: var(--ink-2); margin-top: 6px; }
 
 /* Cards */
 .card-img { display: block; position: relative; aspect-ratio: 3/2; overflow: hidden; background: var(--placeholder); margin-bottom: 10px; }
+.card-img img, .lead-img img { transition: transform .35s ease; }
 .card-img img { width: 100%; height: 100%; object-fit: cover; }
+.card:hover .card-img img, .lead:hover .lead-img img { transform: scale(1.03); }
+.card:hover .card-hed a, .lead:hover .lead-hed a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .card-img img, .lead-img img { transition: none; } .card:hover .card-img img, .lead:hover .lead-img img { transform: none; } }
 .format-tag { position: absolute; left: 8px; bottom: 8px; background: rgba(0,0,0,.75); color: #fff; font: 600 11px var(--sans); padding: 3px 7px; text-transform: uppercase; letter-spacing: .05em; }
 .card-hed { font: 600 20px/1.2 var(--serif); margin: 0; }
 .card.is-opinion .card-body { background: var(--opinion-tint); padding: 10px 12px; }
@@ -105,7 +109,7 @@ figcaption { font: 13px/1.4 var(--sans); color: var(--ink-2); margin-top: 6px; }
 .lead-dek { font-size: 20px; color: var(--ink-2); margin: 0 0 10px; }
 .top-col { display: flex; flex-direction: column; }
 .top-card { padding: 14px 0; border-bottom: 1px solid var(--rule); }
-.top-card:first-child { padding-top: 0; }
+.top-card:first-child, .top-col > .sr + .top-card { padding-top: 0; }
 .top-card:last-child { border-bottom: 0; }
 .top-card .card-hed { font-size: 19px; }
 .home-main { display: grid; grid-template-columns: 8fr 4fr; gap: 32px; padding-top: 28px; }
@@ -322,7 +326,7 @@ video { width: 100%; background: #000; }
 .reactions-note { font: 13px var(--sans); margin: 10px 0 0; }
 
 /* Reader polls */
-.poll .box-title { margin-top: 0; }
+.poll .box-title, .article-body .poll .box-title { font: 800 13px var(--sans); text-transform: uppercase; letter-spacing: .1em; margin: 0 0 12px; }
 .poll-q { font: 600 19px/1.3 var(--serif); margin: 6px 0 12px; }
 .poll-form fieldset { border: 0; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
 .poll-choice { display: flex; gap: 10px; align-items: center; font: 15px var(--sans); padding: 9px 12px; border: 1px solid var(--rule); border-radius: 4px; cursor: pointer; background: var(--surface); }
