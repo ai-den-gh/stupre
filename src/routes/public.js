@@ -123,7 +123,7 @@ router.get('/tag/:tag', async (req, res) => {
 router.get('/multimedia', async (req, res) => {
   const where = "s.format IN ('gallery','video')";
   const p = pager(req, await S.countPublished(where));
-  res.render('public/list', { title: 'Multimedia', heading: 'Multimedia', intro: 'Photo galleries and video from our staff.', stories: await S.cards(where, [], { limit: PER_PAGE, offset: p.offset }), pager: p });
+  res.render('public/list', { title: 'Multimedia', heading: 'Multimedia', intro: 'Photo galleries and video from our staff.', emptyText: 'No galleries or videos yet. Check back soon.', stories: await S.cards(where, [], { limit: PER_PAGE, offset: p.offset }), pager: p });
 });
 
 router.get('/print', async (req, res) => {

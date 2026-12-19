@@ -8,6 +8,7 @@
   <% } %>
 </header>
 <% if (stories.length) { %><h2 class="sr"><%= typeof searchPage !== 'undefined' ? 'Results' : 'Stories' %></h2><% } %>
+<% if (!stories.length && typeof searchPage === 'undefined') { %><p class="empty"><%= typeof emptyText !== 'undefined' ? emptyText : 'Nothing here yet. Check back soon.' %></p><% } %>
 <div class="grid-4"><% stories.forEach(function (s) { %><%- include('../partials/card', { s: s, showSection: true }) %><% }) %></div>
 <%- include('../partials/pager', { query: typeof q !== 'undefined' && q ? 'q=' + encodeURIComponent(q) + '&' : '' }) %>
 <%- include('../partials/foot') %>

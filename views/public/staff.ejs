@@ -1,5 +1,6 @@
 <%- include('../partials/head') %>
 <header class="page-head"><h1>Staff</h1><p class="page-intro">The students who report, photograph, edit and publish <%= settings.site_name %>.</p></header>
+<% if (!groups.some(function (g) { return g.people.length; })) { %><p class="empty">Our staff list is coming soon.</p><% } %>
 <% groups.forEach(function (g) { %>
 <section class="staff-group">
   <h2 class="row-title"><%= g.label %></h2>
