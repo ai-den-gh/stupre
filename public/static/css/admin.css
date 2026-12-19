@@ -261,3 +261,7 @@ details[open] > summary { margin-bottom: 12px; }
 .xw-clue-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
 .xw-clue-cols h3 { font-size: 13px; margin: 0 0 8px; }
 .game-actions { display: flex; gap: 10px; align-items: center; margin-top: 18px; }
+
+/* Dashboard: readers this week */
+.reader-stats { display: flex; gap: 22px; font-size: 15px; margin: 0 0 12px; }
+.reader-stats strong { font-size: 24px; margin-right: 4px; }

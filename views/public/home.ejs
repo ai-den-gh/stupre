@@ -11,7 +11,16 @@
       <div class="meta"><%- include('../partials/byline', { s: lead }) %> <time datetime="<%= lead.published_at %>"><%= fmtDate(lead.published_at) %></time></div>
     </article>
     <% } else { %>
-    <div class="empty-state"><h1>Welcome to <%= settings.site_name %></h1><p>No stories have been published yet. Staff can sign in at <a href="/admin">/admin</a>.</p></div>
+    <div class="coming-soon">
+      <p class="kicker">Coming soon</p>
+      <h1>Our first stories are on the way</h1>
+      <p class="coming-dek">News, tech, sports, arts and features from around school, written by students. Check back soon.</p>
+      <% if (games.length) { %>
+      <p class="coming-sub">Until then, try a puzzle:</p>
+      <div class="coming-games"><% games.forEach(function (g) { %><a class="game-tile game-<%= g.type %>" href="/games/<%= g.slug %>"><span class="game-kind"><%= TYPES_LABELS[g.type] %></span><span class="game-title"><%= g.title %></span></a><% }) %></div>
+      <% } %>
+      <p class="coming-tip">Know something we should cover? <a href="/contact#tip">Send us a tip</a>.</p>
+    </div>
     <% } %>
   </div>
   <aside class="top-col" aria-labelledby="top-h">
@@ -41,7 +50,7 @@
       </a>
     </section>
     <% } %>
-    <% if (games.length) { %>
+    <% if (games.length && lead) { %>
     <section class="sidebar-box play-box">
       <h2 class="box-title">Play</h2>
       <ul><% games.forEach(function (g) { %><li><a href="/games/<%= g.slug %>"><span class="game-kind"><%= TYPES_LABELS[g.type] %></span><%= g.title %></a></li><% }) %></ul>

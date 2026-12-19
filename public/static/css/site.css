@@ -348,3 +348,12 @@ video { width: 100%; background: #000; }
 .streak-badge { display: inline-block; margin: 12px 0 0; font: 600 14px var(--sans); padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .streak-card { animation: none; } }
+
+/* Homepage before the first story is published */
+.coming-soon { padding: 40px 0 24px; max-width: 760px; }
+.coming-soon h1 { font: 700 44px/1.1 var(--serif); margin: 6px 0 12px; }
+.coming-dek { font-size: 20px; color: var(--ink-2); margin: 0 0 28px; }
+.coming-sub { font: 600 14px var(--sans); margin: 0 0 10px; }
+.coming-games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 28px; }
+.coming-tip { font: 15px var(--sans); color: var(--muted); }
+.coming-tip a { color: var(--accent-ink); text-decoration: underline; }

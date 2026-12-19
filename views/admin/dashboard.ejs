@@ -16,6 +16,19 @@
   <section class="panel"><h2>Most read today</h2>
     <% if (mostReadToday.length) { %><ol class="story-lines numbered"><% mostReadToday.forEach(function (s) { %><li><a href="/admin/stories/<%= s.id %>"><%= s.title %></a><span class="muted"><%= s.count %> views</span></li><% }) %></ol><% } else { %><p class="muted">No views yet today.</p><% } %>
   </section>
+  <% if (readers) { %>
+  <section class="panel"><h2>Readers this week</h2>
+    <p class="reader-stats"><span><strong><%= readers.reactions %></strong> reaction<%= readers.reactions === 1 ? '' : 's' %></span> <span><strong><%= readers.votes %></strong> poll vote<%= readers.votes === 1 ? '' : 's' %></span></p>
+    <% if (readers.topReacted.length) { %><h3 class="small">Most reactions</h3><ol class="story-lines numbered"><% readers.topReacted.forEach(function (s) { %><li><a href="/admin/stories/<%= s.id %>"><%= s.title %></a><span class="muted"><span aria-hidden="true"><%= s.top %></span> <%= s.n %></span></li><% }) %></ol><% } else { %><p class="muted">No reactions yet this week.</p><% } %>
+  </section>
+  <section class="panel"><h2>Open poll</h2>
+    <% if (readers.poll) { const p = readers.poll; %>
+    <p><a class="strong" href="/admin/polls/<%= p.id %>"><%= p.question %></a></p>
+    <ul class="story-lines"><% p.options.forEach(function (o, i) { %><li><span><%= o %></span><span class="muted"><%= p.counts[i] %> (<%= p.pct[i] %>%)</span></li><% }) %></ul>
+    <p class="small muted"><%= p.total %> vote<%= p.total === 1 ? '' : 's' %> so far</p>
+    <% } else { %><p class="muted">No poll is open. <a href="/admin/polls">Start one</a> to get readers talking.</p><% } %>
+  </section>
+  <% } %>
   <% if (recent.length) { %>
   <section class="panel wide"><h2>Recently published</h2><ul class="story-lines"><% recent.forEach(function (s) { %><li><a href="/admin/stories/<%= s.id %>"><%= s.title %></a><span class="muted"><%= s.section_name %> · <%= fmtDateTime(s.published_at) %></span><a class="muted" href="<%= s.url %>" target="_blank">View ↗</a></li><% }) %></ul></section>
   <% } %>

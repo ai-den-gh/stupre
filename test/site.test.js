@@ -429,6 +429,9 @@ test('polls and reactions: editors make polls, each reader votes once, reactions
   assert.strictEqual(q('SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?', id).n, 1, 'an answer that does not exist is ignored');
   await r2.post(`/polls/${id}/vote`, { choice: '0' });
   assert.strictEqual(q('SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?', id).n, 2);
+  const dash = await (await leo.get('/admin')).text();
+  assert.match(dash, /Longer lunch\?/, 'the dashboard shows the open poll');
+  assert.match(dash, /2 votes so far/);
   // Answers are locked once people have voted.
   await leo.post(`/admin/polls/${id}`, { question: 'Longer lunch?', options: 'Changed\nAnswers', action: 'save' });
   assert.match(q('SELECT options FROM polls WHERE id = ?', id).options, /Don’t care/);
@@ -448,6 +451,9 @@ test('polls and reactions: editors make polls, each reader votes once, reactions
   assert.match(sw.html, /value="clap" class="reaction on"/);
   await r1.post(`/stories/${story.id}/react`, { emoji: 'clap' });
   assert.strictEqual(count(), before, 'clicking the same reaction takes it back');
+  await r2.post(`/stories/${story.id}/react`, { emoji: 'fire' });
+  assert.match(await (await leo.get('/admin')).text(), /Most reactions/, 'the dashboard lists the most-reacted stories');
+  await r2.post(`/stories/${story.id}/react`, { emoji: 'fire' });
   await r1.post(`/stories/${story.id}/react`, { emoji: 'not-an-emoji' });
   assert.strictEqual(count(), before, 'unknown reactions are ignored');
   const draft = q("SELECT id FROM stories WHERE status != 'published' LIMIT 1");

@@ -37,7 +37,28 @@ router.get('/', requireUser, async (req, res) => {
     all(`SELECT s.id, s.title, v.count FROM views v JOIN stories s ON s.id = v.story_id WHERE v.day = ? AND s.status = 'published' ORDER BY v.count DESC LIMIT 5`, U.todayLocal()),
     P.atLeast(u, 'section_editor') ? q("s.status = 'published'", 's.published_at DESC', 5) : [],
   ]);
-  res.render('admin/dashboard', { title: 'Dashboard', drafts, review, scheduled, mostReadToday, recent });
+  // Readers this week (editors): reactions, poll votes, most-reacted stories and the open poll.
+  let readers = null;
+  if (P.atLeast(u, 'section_editor')) {
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    const E = require('../engage');
+    const [reactions, votes, topReacted, openPoll] = await Promise.all([
+      get('SELECT COUNT(*) AS n FROM reactions WHERE created_at >= ?', since),
+      get('SELECT COUNT(*) AS n FROM poll_votes WHERE created_at >= ?', since),
+      all(`SELECT s.id, s.title, COUNT(*) AS n, GROUP_CONCAT(r.emoji) AS kinds FROM reactions r JOIN stories s ON s.id = r.story_id
+        WHERE r.created_at >= ? AND s.status = 'published' GROUP BY s.id ORDER BY n DESC LIMIT 5`, since),
+      E.latestOpenPoll(),
+    ]);
+    const emoji = Object.fromEntries(E.REACTIONS.map((r) => [r[0], r[1]]));
+    // Each story's most common reaction, to show next to it.
+    for (const s of topReacted) {
+      const tally = {};
+      for (const k of String(s.kinds || '').split(',')) tally[k] = (tally[k] || 0) + 1;
+      s.top = emoji[Object.entries(tally).sort((a, b) => b[1] - a[1])[0][0]] || '';
+    }
+    readers = { reactions: reactions.n, votes: votes.n, topReacted, poll: openPoll ? await E.pollView(openPoll, null) : null };
+  }
+  res.render('admin/dashboard', { title: 'Dashboard', drafts, review, scheduled, mostReadToday, recent, readers });
 });
 
 router.get('/help', requireUser, (req, res) => res.render('admin/help', { title: 'How to publish' }));
