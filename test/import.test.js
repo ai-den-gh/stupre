@@ -36,7 +36,7 @@ const q = (sql) => {
 };
 
 test('WordPress export imports published posts with images, bylines and sections', async () => {
-  const out = await runImport('wordpress', path.join(TMP, 'wp.xml'), '--download-images', '--section-map', 'Campus News=news,Op-Ed=opinion');
+  const out = await runImport('wordpress', path.join(TMP, 'wp.xml'), '--download-images', '--section-map', 'Campus News=news');
   assert.match(out, /Imported 2, skipped 0, ignored 1 unpublished/);
   const rows = q(`SELECT s.slug, sec.slug AS section, s.is_opinion, s.featured_image_id, s.body, s.published_at,
     (SELECT group_concat(p.name, '|') FROM story_authors sa JOIN people p ON p.id = sa.person_id WHERE sa.story_id = s.id) AS authors
@@ -52,8 +52,8 @@ test('WordPress export imports published posts with images, bylines and sections
   assert.strictEqual(q('SELECT alt FROM media')[0].alt, 'Students at the rally');
 
   const column = rows.find((r) => r.slug === 'why-i-quit-social-media');
-  assert.strictEqual(column.section, 'opinion');
-  assert.strictEqual(column.is_opinion, 1);
+  assert.strictEqual(column.section, 'news', 'unmatched categories go to the default section');
+  assert.strictEqual(column.is_opinion, 1, 'an Op-Ed category marks it as an opinion piece');
   assert.strictEqual(column.authors, 'Chris Lee|Pat Morgan');
   assert.deepStrictEqual(JSON.parse(column.body).map((b) => b.type), ['paragraph', 'paragraph', 'embed', 'paragraph']);
   assert.ok(q("SELECT status FROM people WHERE name = 'Chris Lee'")[0].status === 'alumni');

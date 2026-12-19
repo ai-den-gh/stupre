@@ -10,6 +10,7 @@
     <noscript><p class="empty">This game needs JavaScript turned on.</p></noscript>
   </div>
   <script type="application/json" id="game-data"><%- JSON.stringify(play).replace(/</g, '\\u003c') %></script>
+  <script src="/static/js/streak.js" defer></script>
   <script src="/static/js/games.js" defer></script>
   <% if (more.length) { %>
   <section class="more-games">

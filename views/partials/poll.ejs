@@ -1,0 +1,28 @@
+<%# A reader poll. poll = pollView() from engage.js; next = where a no-JavaScript vote returns to. %>
+<% const showResults = poll.mine !== null || !poll.open; const back = typeof next !== 'undefined' ? next : path; %>
+<section class="poll" id="poll-<%= poll.id %>" aria-labelledby="poll-q-<%= poll.id %>">
+  <h2 class="box-title">Reader poll</h2>
+  <p class="poll-q" id="poll-q-<%= poll.id %>"><%= poll.question %></p>
+  <% if (showResults) { %>
+  <ol class="poll-results">
+    <% poll.options.forEach(function (o, i) { %>
+    <li class="<%= poll.mine === i ? 'mine' : '' %>" style="--pct:<%= poll.pct[i] %>%">
+      <span class="poll-label"><%= o %><% if (poll.mine === i) { %> <span class="poll-yours">(your vote)</span><% } %></span>
+      <span class="poll-pct"><%= poll.pct[i] %>%</span>
+    </li>
+    <% }) %>
+  </ol>
+  <% } else { %>
+  <form method="post" action="/polls/<%= poll.id %>/vote" class="poll-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="next" value="<%= back %>">
+    <fieldset><legend class="sr"><%= poll.question %></legend>
+      <% poll.options.forEach(function (o, i) { %>
+      <label class="poll-choice"><input type="radio" name="choice" value="<%= i %>" required> <span><%= o %></span></label>
+      <% }) %>
+    </fieldset>
+    <button class="btn btn-accent">Vote</button>
+  </form>
+  <% } %>
+  <p class="poll-meta"><%= poll.total %> vote<%= poll.total === 1 ? '' : 's' %> · <% if (!poll.open) { %>Poll closed<% } else if (poll.closes_at) { %>Closes <%= fmtDate(poll.closes_at) %><% } else { %>Open<% } %><% if (!showResults) { %> · Results after you vote<% } %></p>
+</section>

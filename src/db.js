@@ -159,6 +159,22 @@ CREATE INDEX IF NOT EXISTS games_status ON games(status, published_at);
 -- Sign-in failures and form posts, for rate limits that work across many server instances.
 CREATE TABLE IF NOT EXISTS rate_events (bucket TEXT NOT NULL, at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS rate_events_bucket ON rate_events(bucket, at);
+
+-- Reader extras (see engage.js). voter is a hash of the reader's cookie ID.
+CREATE TABLE IF NOT EXISTS reactions (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE, voter TEXT NOT NULL, emoji TEXT NOT NULL,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (story_id, voter)
+);
+CREATE TABLE IF NOT EXISTS polls (
+  id INTEGER PRIMARY KEY, question TEXT NOT NULL DEFAULT '', options TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL DEFAULT 'draft', story_id INTEGER REFERENCES stories(id) ON DELETE SET NULL,
+  closes_at TEXT, published_at TEXT, created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE IF NOT EXISTS poll_votes (
+  poll_id INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE, voter TEXT NOT NULL, choice INTEGER NOT NULL,
+  created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), PRIMARY KEY (poll_id, voter)
+);
 `;
 
 const DEFAULT_SETTINGS = {

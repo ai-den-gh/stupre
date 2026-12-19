@@ -1,0 +1,29 @@
+<%- include('_head') %>
+<% const live = poll.status !== 'draft'; const locked = poll.total > 0; %>
+<div class="page-top"><h1><%= poll.question || 'New poll' %></h1><a href="/admin/polls">← Polls</a></div>
+<% if (saved) { %><p class="flash ok">Saved.<% if (live) { %> <a href="/polls/<%= poll.id %>" target="_blank">See it live ↗</a><% } %></p><% } %>
+<% if (errors.length) { %><div class="flash error" role="alert"><p><%= errors[0] %></p><% if (errors.length > 1) { %><ul><% errors.slice(1).forEach(function (e) { %><li><%= e %></li><% }) %></ul><% } %></div><% } %>
+<p class="small muted"><%= poll.status === 'draft' ? 'Draft: readers can’t see it yet' : poll.open ? 'Open: readers are voting' : 'Closed: readers see the final results' %> · <%= poll.total %> vote<%= poll.total === 1 ? '' : 's' %></p>
+<form method="post" class="game-form">
+  <input type="hidden" name="_csrf" value="<%= csrf %>">
+  <div class="form-grid">
+    <label class="field span-all"><span>Question</span><input name="question" value="<%= poll.question %>" maxlength="200" placeholder="Should lunch be 10 minutes longer?" required></label>
+    <label class="field span-all"><span>Answers <small class="muted">(2–6, one per line<%= locked ? '; locked because people have voted' : '' %>)</small></span>
+      <textarea name="options" rows="5" <%= locked ? 'readonly' : '' %> placeholder="Yes&#10;No&#10;Don’t care"><%= poll.options.join('\n') %></textarea></label>
+    <label class="field"><span>Show under a story <small class="muted">(optional)</small></span>
+      <select name="story_id"><option value="">None</option><% stories.forEach(function (s) { %><option value="<%= s.id %>" <%= poll.story_id === s.id ? 'selected' : '' %>><%= s.title %></option><% }) %></select></label>
+    <label class="field"><span>Closes <small class="muted">(optional)</small></span><input type="datetime-local" name="closes_at" value="<%= closesLocal %>"></label>
+  </div>
+  <div class="game-actions">
+    <button name="action" value="save" class="btn"><%= live ? 'Save' : 'Save draft' %></button>
+    <% if (poll.status === 'draft') { %><button name="action" value="open" class="btn btn-primary">Open poll</button><% } %>
+    <% if (poll.status === 'open') { %><button name="action" value="close" class="btn">Close poll</button><% } %>
+    <% if (poll.status === 'closed') { %><button name="action" value="reopen" class="btn">Reopen</button><% } %>
+    <button name="action" value="delete" class="btn btn-danger-outline" data-confirm="Delete this poll and its votes?" formnovalidate>Delete</button>
+  </div>
+</form>
+<% if (poll.total) { %>
+<h2>Results</h2>
+<table class="table"><tbody><% poll.options.forEach(function (o, i) { %><tr><td><%= o %></td><td><%= poll.counts[i] %></td><td><%= poll.pct[i] %>%</td></tr><% }) %></tbody></table>
+<% } %>
+<%- include('_foot') %>

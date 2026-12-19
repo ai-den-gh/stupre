@@ -12,7 +12,7 @@
 <article class="article <%= story.is_opinion ? 'is-opinion' : '' %>">
   <header class="article-head">
     <% if (story.is_opinion) { %><a class="kicker opinion-label" href="/<%= story.section_slug %>">Opinion<%= story.opinion_role ? ' · ' + story.opinion_role : '' %></a>
-    <% } else if (story.section_name) { %><a class="kicker" href="/<%= story.section_slug %>"<% if (sectionColor(story.section_color)) { %> style="color:<%= story.section_color %>"<% } %>><%= story.section_name %></a><% } %>
+    <% } else if (story.section_name) { %><a class="kicker" href="/<%= story.section_slug %>"<% if (sectionColor(story.section_color)) { %> style="--sec:<%= story.section_color %>"<% } %>><%= story.section_name %></a><% } %>
     <h1 class="article-hed"><%= story.title %></h1>
     <% if (story.dek) { %><p class="article-dek"><%= story.dek %></p><% } %>
     <div class="article-meta">
@@ -31,6 +31,8 @@
       </section>
       <% } %>
       <% if (story.tags.length) { %><div class="tags"><% story.tags.forEach(function (t) { %><a href="/tag/<%= encodeURIComponent(t) %>">#<%= t %></a><% }) %></div><% } %>
+      <% if (poll) { %><div class="story-poll"><%- include('../partials/poll', { poll: poll }) %></div><% } %>
+      <% if (!preview) { %><%- include('../partials/reactions', { r: reactions }) %><% } %>
     </div>
     <aside class="sidebar">
       <% story.authors.forEach(function (a) { const ph = a.photo; %>

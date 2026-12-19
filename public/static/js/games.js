@@ -33,6 +33,15 @@
       stop: function () { if (id) { clearInterval(id); id = null; } tick(); },
     };
   }
+  // Streak card after a finished puzzle (streak.js). Shown answers don't count toward a streak.
+  var streakShown = false, loading = true;
+  function streak(shareText, counts) {
+    if (!window.Streak || streakShown) return;
+    streakShown = true;
+    // Only a puzzle finished during this visit counts; reopening one finished earlier just shows the streak.
+    root.appendChild(window.Streak.card(counts && !loading ? window.Streak.record() : window.Streak.stats(), shareText));
+  }
+  var gameName = (document.querySelector('h1') || {}).textContent || 'a puzzle';
   function fmt(s) { s = s || 0; return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
   function statusBar(label) {
     var clock = el('span', { class: 'game-clock', 'aria-label': 'Time' , text: '0:00' });
@@ -52,6 +61,7 @@
       score.textContent = done < qs.length ? done + ' of ' + qs.length + ' answered' :
         'You got ' + right + ' of ' + qs.length + ' right. ' + (right === qs.length ? 'Perfect score!' : right >= qs.length / 2 ? 'Nice work.' : 'Time to catch up on the news.');
       score.classList.toggle('final', done === qs.length);
+      if (done === qs.length) streak(gameName + ': ' + right + '/' + qs.length, true);
     }
     qs.forEach(function (q, i) {
       var feedback = el('div', { class: 'quiz-feedback' });
@@ -122,7 +132,10 @@
         bar.msg.textContent = 'All ' + data.words.length + ' words found in ' + fmt(state.elapsed) + '!';
         say(bar.msg.textContent);
       }
-      if (state.done) { bar.msg.textContent = 'All ' + data.words.length + ' words found in ' + fmt(state.elapsed) + '!'; root.classList.add('solved'); }
+      if (state.done) {
+        bar.msg.textContent = 'All ' + data.words.length + ' words found in ' + fmt(state.elapsed) + '!'; root.classList.add('solved');
+        if (!state.revealed) streak(gameName + ': all ' + data.words.length + ' words in ' + fmt(state.elapsed), true);
+      }
     }
     function clearAnchor() { if (anchor) cells[anchor.r][anchor.c].classList.remove('anchor'); anchor = null; }
     function pick(r, c) {
@@ -291,6 +304,7 @@
     function solved() {
       root.classList.add('solved');
       bar.msg.textContent = (state.revealed ? 'Answers shown.' : 'Solved in ' + fmt(state.elapsed) + '!');
+      if (!state.revealed) streak(gameName + ': solved in ' + fmt(state.elapsed), true);
       inputs.forEach(function (row) { row.forEach(function (i) { if (i) i.readOnly = true; }); });
     }
     var checkBtn = el('button', { type: 'button', class: 'btn', onclick: function () { check(true); } }, ['Check']);
@@ -310,4 +324,5 @@
   }
 
   ({ quiz: quiz, wordsearch: wordsearch, crossword: crossword })[root.dataset.type]();
+  loading = false;
 })();

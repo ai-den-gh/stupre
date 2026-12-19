@@ -21,7 +21,7 @@
     <a href="/admin/stories" class="<%= path.startsWith('/stories') ? 'on' : '' %>">Stories</a>
     <% if (atLeast(user, 'eic')) { %><a href="/admin/homepage" class="<%= path.startsWith('/homepage') ? 'on' : '' %>">Homepage</a><% } %>
     <a href="/admin/media" class="<%= path.startsWith('/media') ? 'on' : '' %>">Media</a>
-    <% if (atLeast(user, 'section_editor')) { %><a href="/admin/games" class="<%= path.startsWith('/games') ? 'on' : '' %>">Games</a><% } %>
+    <% if (atLeast(user, 'section_editor')) { %><a href="/admin/games" class="<%= path.startsWith('/games') ? 'on' : '' %>">Games</a><a href="/admin/polls" class="<%= path.startsWith('/polls') ? 'on' : '' %>">Polls</a><% } %>
     <% if (atLeast(user, 'eic')) { %>
     <a href="/admin/sections" class="<%= path.startsWith('/sections') ? 'on' : '' %>">Sections</a>
     <a href="/admin/print" class="<%= path.startsWith('/print') ? 'on' : '' %>">Print issues</a>

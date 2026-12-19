@@ -68,7 +68,7 @@ const fields = (title, sectionSlug, personId) => ({
 });
 
 test('public pages load', async () => {
-  for (const u of ['/', '/news', '/opinion', '/staff', '/print', '/multimedia', '/search?q=board', '/about', '/contact', '/feed.xml', '/sitemap.xml', '/games']) {
+  for (const u of ['/', '/news', '/tech', '/staff', '/print', '/multimedia', '/search?q=board', '/about', '/contact', '/feed.xml', '/sitemap.xml', '/games']) {
     assert.strictEqual((await fetch(B + u)).status, 200, u);
   }
   assert.strictEqual((await fetch(B + '/no-such-page')).status, 404);
@@ -84,7 +84,7 @@ test('drafts, review, changes and publishing follow the roles', async () => {
   assert.match(where(await ava.post(`/admin/stories/${id}`, { ...f, action: 'submit' })), /submitted/);
   assert.strictEqual((await ava.post(`/admin/stories/${id}`, { ...f, action: 'save' })).status, 403, 'locked while in review');
 
-  const priya = await as('priya@example.edu'); // opinion editor
+  const priya = await as('priya@example.edu'); // tech editor
   assert.strictEqual((await priya.post(`/admin/stories/${id}`, { action: 'publish' })).status, 403, 'other section editor cannot publish');
 
   const adviser = await as('adviser@example.edu'); // admin, publishing off by default
@@ -392,6 +392,66 @@ test('games: editors make puzzles, readers play them, broken puzzles never go li
   // Unpublishing takes it off the site.
   await daniel.post(`/admin/games/${id}`, { action: 'unpublish', title: 'Mini Crossword: Test', grid: 'CAT\nA#O\nBEE', ...clues });
   assert.strictEqual((await fetch(B + '/games/' + g.slug)).status, 404);
+});
+
+test('polls and reactions: editors make polls, each reader votes once, reactions switch and undo', async () => {
+  // A reader with their own cookies (session + reader ID).
+  async function reader() {
+    const jar = {};
+    const cookie = () => Object.entries(jar).map(([k, v]) => k + '=' + v).join('; ');
+    const keep = (r) => { for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1); } return r; };
+    const page = await (await fetch(B + '/', { headers: { cookie: cookie() } }).then(keep)).text();
+    const token = /name="_csrf" value="([^"]+)/.exec(page)[1];
+    const post = (url, data) => fetch(B + url, { method: 'POST', redirect: 'manual', headers: { cookie: cookie(), accept: 'application/json', 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ _csrf: token, ...data }) }).then(keep);
+    const get = (url) => fetch(B + url, { headers: { cookie: cookie() } }).then(keep).then((r) => r.text());
+    return { post, get };
+  }
+  const ava = await as('ava@example.edu');
+  assert.notStrictEqual((await ava.get('/admin/polls')).status, 200, 'writers cannot manage polls');
+  const leo = await as('leo@example.edu');
+  const id = where(await leo.post('/admin/polls/new', {})).split('/').pop();
+  // Opening a half-finished poll is refused; a complete one opens.
+  await leo.post(`/admin/polls/${id}`, { question: 'Longer lunch?', options: 'Yes', action: 'open' });
+  assert.strictEqual(q('SELECT status FROM polls WHERE id = ?', id).status, 'draft');
+  const story = q("SELECT id, slug FROM stories WHERE status = 'published' LIMIT 1");
+  await leo.post(`/admin/polls/${id}`, { question: 'Longer lunch?', options: 'Yes\nNo\nDon’t care', story_id: String(story.id), action: 'open' });
+  assert.strictEqual(q('SELECT status FROM polls WHERE id = ?', id).status, 'open');
+  assert.match(await (await fetch(B + '/')).text(), /Longer lunch\?/, 'the open poll is on the homepage');
+
+  const r1 = await reader();
+  const v1 = await (await r1.post(`/polls/${id}/vote`, { choice: '1' })).json();
+  assert.match(v1.html, /your vote/, 'the reader sees results with their vote marked');
+  await r1.post(`/polls/${id}/vote`, { choice: '0' });
+  assert.strictEqual(q('SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?', id).n, 1, 'a second vote is ignored');
+  assert.strictEqual(q('SELECT choice FROM poll_votes WHERE poll_id = ?', id).choice, 1, 'the first vote stands');
+  const r2 = await reader();
+  await r2.post(`/polls/${id}/vote`, { choice: '9' });
+  assert.strictEqual(q('SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?', id).n, 1, 'an answer that does not exist is ignored');
+  await r2.post(`/polls/${id}/vote`, { choice: '0' });
+  assert.strictEqual(q('SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?', id).n, 2);
+  // Answers are locked once people have voted.
+  await leo.post(`/admin/polls/${id}`, { question: 'Longer lunch?', options: 'Changed\nAnswers', action: 'save' });
+  assert.match(q('SELECT options FROM polls WHERE id = ?', id).options, /Don’t care/);
+  await leo.post(`/admin/polls/${id}`, { question: 'Longer lunch?', action: 'close' });
+  const r3 = await reader();
+  await r3.post(`/polls/${id}/vote`, { choice: '0' });
+  assert.strictEqual(q('SELECT COUNT(*) AS n FROM poll_votes WHERE poll_id = ?', id).n, 2, 'a closed poll takes no votes');
+  assert.match(await r3.get(`/polls/${id}`), /Poll closed/);
+
+  // Reactions: pick, switch, take back.
+  const count = () => q('SELECT COUNT(*) AS n FROM reactions WHERE story_id = ?', story.id).n;
+  const before = count();
+  await r1.post(`/stories/${story.id}/react`, { emoji: 'fire' });
+  assert.strictEqual(count(), before + 1);
+  const sw = await (await r1.post(`/stories/${story.id}/react`, { emoji: 'clap' })).json();
+  assert.strictEqual(count(), before + 1, 'switching keeps one reaction per reader');
+  assert.match(sw.html, /value="clap" class="reaction on"/);
+  await r1.post(`/stories/${story.id}/react`, { emoji: 'clap' });
+  assert.strictEqual(count(), before, 'clicking the same reaction takes it back');
+  await r1.post(`/stories/${story.id}/react`, { emoji: 'not-an-emoji' });
+  assert.strictEqual(count(), before, 'unknown reactions are ignored');
+  const draft = q("SELECT id FROM stories WHERE status != 'published' LIMIT 1");
+  if (draft) assert.strictEqual((await r1.post(`/stories/${draft.id}/react`, { emoji: 'fire' })).status, 404, 'no reactions on unpublished stories');
 });
 
 // Keep last: it locks out the test address.

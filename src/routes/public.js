@@ -3,6 +3,7 @@ const { get, all, run, getSettings } = require('../db');
 const { rateLimited } = require('../auth');
 const S = require('../stories');
 const G = require('../games');
+const E = require('../engage');
 const { getMedia, getMediaMap, renderBlocks, plain, sendEmail } = require('../util');
 
 const router = express.Router();
@@ -52,7 +53,7 @@ router.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent:
 router.get('/', async (req, res) => {
   const layout = await S.getLayout('published');
   // Everything that doesn't depend on the layout is fetched at the same time.
-  const [pinnedLead, picked, latest, withImage, sections, mostRead, games, issue, multimedia] = await Promise.all([
+  const [pinnedLead, picked, latest, withImage, sections, mostRead, games, issue, multimedia, openPoll] = await Promise.all([
     layout.lead ? S.cardsByIds([layout.lead]) : [],
     S.cardsByIds(layout.top),
     S.cards('1=1', [], { limit: 8 }),
@@ -62,7 +63,9 @@ router.get('/', async (req, res) => {
     G.latestGames(3),
     latestIssue(),
     S.cards("s.format IN ('gallery','video')", [], { limit: 4 }),
+    E.latestOpenPoll(),
   ]);
+  const poll = openPoll ? await E.pollView(openPoll, E.voterId(req, res)) : null;
   const lead = pinnedLead[0] || withImage[0] || latest[0] || null;
   const used = new Set(lead ? [lead.id] : []);
   let top = picked.filter((s) => !used.has(s.id));
@@ -72,7 +75,7 @@ router.get('/', async (req, res) => {
   const perSection = await Promise.all(shown.map((section) => S.cards('s.section_id = ?', [section.id], { limit: 10 })));
   const rows = shown.map((section, i) => ({ section, items: perSection[i].filter((s) => !used.has(s.id)).slice(0, 3) })).filter((r) => r.items.length);
   res.render('public/home', {
-    lead, top, rows, mostRead, games, issue, multimedia,
+    lead, top, rows, mostRead, games, issue, multimedia, poll,
     TYPES_LABELS: Object.fromEntries(Object.entries(G.TYPES).map(([k, v]) => [k, v.label])),
   });
 });
@@ -207,17 +210,59 @@ router.get('/:slug', async (req, res, next) => {
   next();
 });
 
+// ---------- Reader extras: reactions and polls ----------
+// Votes and reactions per address are capped, so clearing cookies doesn't allow endless votes.
+const voteLimited = (req) => rateLimited('vote:' + req.ip, 120, 3600000);
+const wantsJson = (req) => (req.get('accept') || '').includes('application/json');
+const backTo = (next, fallback) => (typeof next === 'string' && /^\/(?!\/)/.test(next) ? next : fallback);
+// With JavaScript the box is swapped in place; without it, the page reloads at the box.
+function sendPart(req, res, view, locals, fallback) {
+  if (!wantsJson(req)) return res.redirect(fallback);
+  res.render(view, locals, (e, html) => (e ? res.status(500).json({ error: 'Something went wrong.' }) : res.json({ html })));
+}
+
+router.post('/stories/:id/react', async (req, res) => {
+  const story = await get("SELECT id FROM stories WHERE id = ? AND status = 'published'", req.params.id);
+  if (!story) return res.status(404).json({ error: 'Story not found.' });
+  if (await voteLimited(req)) return res.status(429).json({ error: 'Too many reactions. Try again later.' });
+  const voter = E.voterId(req, res, { create: true });
+  await E.react(story.id, voter, String(req.body.emoji || ''));
+  sendPart(req, res, 'partials/reactions', { r: await E.reactionSummary(story.id, voter) }, backTo(req.body.next, '/') + '#reactions');
+});
+
+router.get('/polls/:id', async (req, res, next) => {
+  const p = await get("SELECT * FROM polls WHERE id = ? AND status IN ('open', 'closed')", req.params.id);
+  if (!p) return next();
+  const poll = await E.pollView(p, E.voterId(req, res));
+  res.render('public/poll', { title: poll.question, description: 'Reader poll: ' + poll.question, poll });
+});
+
+router.post('/polls/:id/vote', async (req, res) => {
+  const p = await get("SELECT * FROM polls WHERE id = ? AND status IN ('open', 'closed')", req.params.id);
+  if (!p) return res.status(404).json({ error: 'Poll not found.' });
+  const choice = parseInt(req.body.choice, 10);
+  const parsed = E.parsePoll(p);
+  if (await voteLimited(req)) return res.status(429).json({ error: 'Too many votes. Try again later.' });
+  const voter = E.voterId(req, res, { create: true });
+  if (E.isOpen(parsed) && choice >= 0 && choice < parsed.options.length) await E.vote(p.id, voter, choice);
+  sendPart(req, res, 'partials/poll', { poll: await E.pollView(p, voter), next: backTo(req.body.next, '/polls/' + p.id) }, backTo(req.body.next, '/polls/' + p.id) + '#poll-' + p.id);
+});
+
 async function renderArticle(res, story, preview = false) {
-  const [related, bodyHtml, mostRead, photos] = await Promise.all([
+  const voter = preview ? null : E.voterId(res.req, res);
+  const [related, bodyHtml, mostRead, photos, reactions, storyPoll] = await Promise.all([
     story.section_id ? S.cards('s.section_id = ? AND s.id != ?', [story.section_id, story.id], { limit: 3 }) : [],
     renderBlocks(story.body),
     S.mostRead({ limit: 5 }),
     getMediaMap(story.authors.map((a) => a.photo_id)),
+    E.reactionSummary(story.id, voter),
+    E.pollForStory(story.id),
   ]);
   for (const a of story.authors) a.photo = photos[a.photo_id] || null;
+  const poll = storyPoll ? await E.pollView(storyPoll, voter) : null;
   res.render('public/article', {
     title: story.seo_title || story.title, description: story.seo_description || story.dek || plain(story.body_text).slice(0, 160),
-    story, bodyHtml, related, mostRead, preview,
+    story, bodyHtml, related, mostRead, preview, reactions, poll,
     ogImage: story.image ? story.image.filename : null,
   });
 }

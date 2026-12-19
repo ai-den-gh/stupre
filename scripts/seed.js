@@ -25,7 +25,7 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
   const people = [
     ['Maya Okafor', 'Editor-in-chief', 'editor', 2027, 'maya@example.edu', 'eic'],
     ['Daniel Reyes', 'News editor', 'editor', 2027, 'daniel@example.edu', 'section_editor', 'news'],
-    ['Priya Shah', 'Opinion editor', 'editor', 2028, 'priya@example.edu', 'section_editor', 'opinion'],
+    ['Priya Shah', 'Tech editor', 'editor', 2028, 'priya@example.edu', 'section_editor', 'tech'],
     ['Leo Park', 'Sports editor', 'editor', 2028, 'leo@example.edu', 'section_editor', 'sports'],
     ['Ava Johnson', 'Staff writer', 'writer', 2029, 'ava@example.edu', 'contributor'],
     ['Sam Whitfield', 'Staff writer', 'writer', 2028, 'sam@example.edu', 'contributor'],
@@ -60,9 +60,11 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
     ['news', 'New library hours begin next week, with late nights during finals', 'The library will stay open until 9 p.m. Monday through Thursday.', ['Sam Whitfield'], ['library']],
     ['news', 'Cafeteria adds plant-based station after student petition', 'More than 400 students signed the petition this fall.', ['Ava Johnson', 'Sam Whitfield'], ['food']],
     ['news', 'What the new phone policy means for you', 'Phones go in lockers during class starting second semester.', ['Daniel Reyes'], ['phones', 'policy']],
-    ['opinion', 'The phone ban misses the point', 'Taking phones away won’t teach anyone to use them better.', ['Priya Shah'], ['phones'], 'Columnist'],
-    ['opinion', 'Editorial: Students deserve a seat at the board table', 'A student representative would make better decisions possible.', ['Maya Okafor'], ['school board'], 'Editorial board'],
-    ['opinion', 'In defense of the five-paragraph essay', 'Structure isn’t the enemy of good writing.', ['Sam Whitfield'], [], 'Guest column'],
+    ['news', 'The phone ban misses the point', 'Taking phones away won’t teach anyone to use them better.', ['Priya Shah'], ['phones'], 'Columnist'],
+    ['news', 'Editorial: Students deserve a seat at the board table', 'A student representative would make better decisions possible.', ['Maya Okafor'], ['school board'], 'Editorial board'],
+    ['tech', 'How the new AI tutor pilot actually works', 'Three classes are testing it this semester. Here’s what it can and can’t do.', ['Priya Shah'], ['AI']],
+    ['tech', 'Inside the startup two seniors built from the robotics lab', 'Their sensor kit is now in four local schools.', ['Priya Shah', 'Ava Johnson'], ['startups', 'robotics']],
+    ['tech', 'What a summer internship at a chip maker taught me', 'Clean rooms, night shifts and a lot of coffee.', ['Sam Whitfield'], ['careers']],
     ['sports', 'Girls’ soccer advances to regional final on late goal', 'A header in the 78th minute sent the team through.', ['Leo Park'], ['soccer']],
     ['sports', 'Cross-country runners set three school records', 'The team finished second at the state meet.', ['Leo Park', 'Ava Johnson'], ['cross-country']],
     ['sports', 'Meet the new basketball coach', 'Coach Rivera wants a faster team and more fans in the stands.', ['Sam Whitfield'], ['basketball']],
@@ -82,7 +84,7 @@ async function placeholder(label, i, w = 1600, hgt = 1000) {
     const pub = new Date(t0 - i * 26 * 3600000).toISOString();
     const sid = (await run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, is_opinion, opinion_role, created_at, modified_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?)`,
-    title, await uniqueSlug('stories', title), dek, JSON.stringify(body), blocksToText(body), sec[section], mid, pub, section === 'opinion' ? 1 : 0, opRole || '', pub, pub)).lastInsertRowid;
+    title, await uniqueSlug('stories', title), dek, JSON.stringify(body), blocksToText(body), sec[section], mid, pub, opRole ? 1 : 0, opRole || '', pub, pub)).lastInsertRowid;
     for (const [j, a] of authors.entries()) await run('INSERT INTO story_authors (story_id, person_id, position) VALUES (?, ?, ?)', sid, a === 'Jordan Blake' ? ids.alum : ids[a], j);
     for (const t of tags) await run('INSERT INTO story_tags (story_id, tag) VALUES (?, ?)', sid, t);
     await run("INSERT INTO status_log (story_id, from_status, to_status, note) VALUES (?, 'review', 'published', 'Seeded')", sid);

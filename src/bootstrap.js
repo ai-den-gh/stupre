@@ -10,7 +10,7 @@ module.exports = async function bootstrap() {
   if (!(await get('SELECT 1 AS x FROM sections'))) {
     const rows = [
       ['News', 'news', 'Campus and community news.'],
-      ['Opinion', 'opinion', 'Columns, editorials and letters. Views are the writers\' own.'],
+      ['Tech', 'tech', 'Gadgets, apps, AI, and the companies and careers behind them.'],
       ['Sports', 'sports', 'Scores, profiles and season coverage.'],
       ['Arts & Culture', 'arts', 'Theater, music, film, books and the arts on campus.'],
       ['Features', 'features', 'Profiles and longer stories about the people around us.'],

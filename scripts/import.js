@@ -5,7 +5,8 @@
 //
 // Options:
 //   --download-images        Copy photos into the media library (otherwise images are left out)
-//   --section-map "Campus News=news,Op-Ed=opinion"   Match old categories to section slugs
+//   --section-map "Campus News=news,Tech Talk=tech"   Match old categories to section slugs
+//   Posts in a category like Opinion, Op-Ed, Editorial or Column are marked as opinion pieces.
 //   --default-section news   Section for stories whose category doesn't match (default: news)
 //   --dry-run                Show what would happen without changing anything
 //
@@ -183,7 +184,7 @@ async function save(item) {
     const sid = (await run(`INSERT INTO stories (title, slug, dek, body, body_text, section_id, featured_image_id, status, published_at, created_at, modified_at, is_opinion)
       VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?)`,
     item.title, slug, item.dek || '', JSON.stringify(blocks), blocksToText(blocks), section.id, featured || (blocks.find((b) => b.type === 'image') || {}).media_id || null,
-    when, when, when, section.slug === 'opinion' ? 1 : 0)).lastInsertRowid;
+    when, when, when, section.slug === 'opinion' || (item.sections || []).some((c) => /opinion|op-ed|editorial|column/i.test(c)) ? 1 : 0)).lastInsertRowid;
     for (const [i, pid] of authors.entries()) await run('INSERT OR IGNORE INTO story_authors (story_id, person_id, position) VALUES (?, ?, ?)', sid, pid, i);
     for (const t of new Set(item.tags.map((t) => String(t).trim().toLowerCase()).filter(Boolean))) await run('INSERT OR IGNORE INTO story_tags (story_id, tag) VALUES (?, ?)', sid, t);
     await run("INSERT INTO status_log (story_id, from_status, to_status, note) VALUES (?, NULL, 'published', 'Imported from archive')", sid);

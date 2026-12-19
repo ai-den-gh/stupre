@@ -26,9 +26,11 @@
 <% if (typeof preview !== 'undefined' && preview) { %><meta name="robots" content="noindex"><% } %>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/css/site.css">
+<script src="/static/js/theme.js"></script>
 <script src="/static/js/site.js" defer></script>
+<script src="/static/js/engage.js" defer></script>
 <link rel="alternate" type="application/rss+xml" title="<%= settings.site_name %>" href="/feed.xml">
 <style>:root{--accent:<%= settings.accent_color %>;--opinion-tint:<%= settings.opinion_color %>}</style>
 </head>
@@ -42,21 +44,24 @@
 <% } %>
 <header class="masthead">
   <div class="wrap masthead-top">
-    <div class="masthead-date"><%= fmtDate(new Date().toISOString(), { weekday: 'long' }) %></div>
     <a class="nameplate" href="/">
       <% if (logo) { %><img src="<%= mediaUrl(logo) %>" alt="<%= settings.site_name %>"><% } else { %><%= settings.site_name %><% } %>
     </a>
-    <div class="masthead-tools">
-      <form action="/search" method="get" class="search-mini" role="search" aria-label="Site search">
-        <label class="sr" for="hq">Search</label>
-        <input id="hq" name="q" type="search" placeholder="Search">
-      </form>
-      <a class="btn btn-accent" href="/contact#tip">Send a tip</a>
+  </div>
+  <div class="nav-row">
+    <div class="wrap nav-inner">
+      <nav class="sections-nav" aria-label="Sections">
+        <% navSections.forEach(function (s) { %><a href="/<%= s.slug %>" class="<%= path === '/' + s.slug || path.startsWith('/' + s.slug + '/') ? 'active' : '' %>"><%= s.name %></a><% }) %>
+        <% navExtra.forEach(function (n) { %><a href="<%= n.url %>"><%= n.label %></a><% }) %>
+      </nav>
+      <div class="masthead-tools">
+        <form action="/search" method="get" class="search-mini" role="search" aria-label="Site search">
+          <label class="sr" for="hq">Search</label>
+          <input id="hq" name="q" type="search" placeholder="Search">
+        </form>
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" title="Dark mode"><span class="sr">Dark mode</span><span aria-hidden="true" class="theme-icon"></span></button>
+      </div>
     </div>
   </div>
-  <nav class="wrap sections-nav" aria-label="Sections">
-    <% navSections.forEach(function (s) { %><a href="/<%= s.slug %>" class="<%= path === '/' + s.slug || path.startsWith('/' + s.slug + '/') ? 'active' : '' %>"><%= s.name %></a><% }) %>
-    <% navExtra.forEach(function (n) { %><a href="<%= n.url %>"><%= n.label %></a><% }) %>
-  </nav>
 </header>
 <main id="main" class="wrap">

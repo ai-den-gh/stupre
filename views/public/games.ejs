@@ -2,7 +2,9 @@
 <header class="page-head">
   <h1>Games</h1>
   <p class="page-intro">Quizzes and puzzles made by our staff. New ones go up through the year.</p>
+  <p class="streak-badge" id="streak-badge" hidden></p>
 </header>
+<script src="/static/js/streak.js" defer></script>
 <% if (!games.length) { %><p class="empty">No games yet. Check back soon.</p><% } %>
 <div class="game-list">
 <% games.forEach(function (g) { %>

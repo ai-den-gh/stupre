@@ -1,0 +1,12 @@
+<%# Reactions bar at the end of a story. r = { storyId, counts, mine, list } from engage.js. %>
+<section class="reactions" id="reactions" aria-labelledby="reactions-h">
+  <h2 class="reactions-title" id="reactions-h">What did you think?</h2>
+  <form method="post" action="/stories/<%= r.storyId %>/react" class="reaction-form">
+    <input type="hidden" name="_csrf" value="<%= csrf %>">
+    <input type="hidden" name="next" value="<%= path %>">
+    <% r.list.forEach(function (x) { const n = r.counts[x[0]], on = r.mine === x[0]; %>
+    <button name="emoji" value="<%= x[0] %>" class="reaction<%= on ? ' on' : '' %>" aria-pressed="<%= on %>" aria-label="<%= x[2] %>: <%= n %>"><span aria-hidden="true" class="reaction-emoji"><%= x[1] %></span><span class="reaction-n" aria-hidden="true"><%= n || '' %></span></button>
+    <% }) %>
+  </form>
+  <p class="reactions-note muted"><%= r.mine ? 'Thanks! Click your reaction again to take it back.' : 'Tap one: no account needed.' %></p>
+</section>

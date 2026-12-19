@@ -295,7 +295,8 @@ router.post('/stories/:id/delete', async (req, res) => {
   // which a hosted database may not enforce on every connection.
   await tx(async () => {
     await run('UPDATE sections SET pinned_story_id = NULL WHERE pinned_story_id = ?', story.id);
-    for (const t of ['story_authors', 'story_tags', 'corrections', 'revisions', 'story_comments', 'status_log', 'views']) {
+    await run('UPDATE polls SET story_id = NULL WHERE story_id = ?', story.id);
+    for (const t of ['story_authors', 'story_tags', 'corrections', 'revisions', 'story_comments', 'status_log', 'views', 'reactions']) {
       await run(`DELETE FROM ${t} WHERE story_id = ?`, story.id);
     }
     await run('DELETE FROM stories WHERE id = ?', story.id);

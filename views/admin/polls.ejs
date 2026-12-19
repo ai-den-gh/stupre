@@ -1,0 +1,14 @@
+<%- include('_head') %>
+<div class="page-top"><h1>Polls</h1>
+<form method="post" action="/admin/polls/new" class="inline-form"><input type="hidden" name="_csrf" value="<%= csrf %>"><button class="btn btn-primary">+ New poll</button></form></div>
+<p class="muted">Quick questions readers can vote on. The newest open poll shows on the homepage; a poll linked to a story also shows under that story. Readers see results after they vote.</p>
+<table class="table"><thead><tr><th>Question</th><th>Status</th><th>Votes</th><th>Story</th></tr></thead><tbody>
+<% polls.forEach(function (p) { %><tr>
+  <td><a class="strong" href="/admin/polls/<%= p.id %>"><%= p.question || '(untitled poll)' %></a></td>
+  <td><% if (p.status === 'draft') { %>Draft<% } else if (p.isOpen) { %><a href="/polls/<%= p.id %>" target="_blank">Open ↗</a><% } else { %><a href="/polls/<%= p.id %>" target="_blank">Closed ↗</a><% } %></td>
+  <td><%= p.votes %></td>
+  <td class="small"><%= p.story_title || '' %></td>
+</tr><% }) %>
+<% if (!polls.length) { %><tr><td colspan="4" class="muted">No polls yet. Press New poll to ask readers something.</td></tr><% } %>
+</tbody></table>
+<%- include('_foot') %>
